@@ -1,0 +1,42 @@
+{
+  "name": "silamazis-centri-tl",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test:db": "node scripts/test-db.mjs",
+    "test:ui": "node scripts/test-ui.mjs",
+    "local": "node server/local.mjs --build",
+    "local:start": "node server/local.mjs",
+    "local:admin": "node server/local.mjs admin",
+    "test:local": "node scripts/test-local.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "clsx": "^2.1.1",
+    "framer-motion": "^11.18.2",
+    "lucide-react": "^1.82.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6",
+    "recharts": "^2.15.4",
+    "sonner": "^1.7.4",
+    "@electric-sql/pglite": "^0.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.7.0",
+    "postcss": "^8.5.34",
+    "puppeteer-core": "^25.19.0",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21"
+  }
+}
