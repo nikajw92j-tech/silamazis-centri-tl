@@ -1,50 +1,45 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, Clock } from 'lucide-react';
-import type { Category, GalleryItem, Price, Service } from '../../lib/types';
-import { formatPrice, formatPriceTag } from '../../lib/format';
-import { effectivePrice } from '../../hooks/useSiteData';
+import type { Category, GalleryItem, Service } from '../../lib/types';
+import { categoryImage, categoryPath, serviceAnchor } from '../../hooks/useSiteData';
 import { EASE, fadeUp, Reveal, SectionHeading, stagger } from './primitives';
 
 interface Props {
   categories: Category[];
   services: Service[];
-  prices: Price[];
   gallery: GalleryItem[];
 }
 
-export function Services({ categories, services, prices, gallery }: Props) {
-  const minPrice = (ids: string[]) => {
-    const list = prices.filter((p) => ids.includes(p.service_id)).map(effectivePrice);
-    return list.length ? Math.min(...list) : null;
-  };
+const MotionLink = motion.create(Link);
+
+/**
+ * Home page overview of the service directions. No prices here: each card opens
+ * its service page (/services/:slug), which lists the services with prices.
+ */
+export function Services({ categories, services, gallery }: Props) {
   const cards = categories
     .map((c) => {
       const list = services.filter((s) => s.category_id === c.id);
-      const image =
-        list.find((s) => s.image_url)?.image_url ?? gallery.find((g) => g.category_id === c.id)?.image_url ?? null;
-      return { category: c, list, image, from: minPrice(list.map((s) => s.id)) };
+      return { category: c, list, image: categoryImage(c, list, gallery) };
     })
     .filter((c) => c.list.length > 0);
 
   // Featured block is photographic: show featured services that have an image.
-  const featured = services.filter((s) => s.is_featured && s.image_url);
+  const featured = services
+    .filter((s) => s.is_featured && s.image_url)
+    .map((s) => ({ service: s, category: categories.find((c) => c.id === s.category_id) }))
+    .filter((f): f is { service: Service; category: Category } => Boolean(f.category));
 
   return (
     <section id="services" className="grain relative overflow-hidden bg-ink py-24 text-ivory sm:py-32 lg:py-40">
       <div className="container-luxe relative">
-        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
-          <SectionHeading
-            dark
-            eyebrow="მომსახურებები"
-            title="ყველაფერი თქვენი სილამაზისთვის — ერთ სივრცეში"
-            text="თითოეულ პროცედურას ინდივიდუალურად ვგეგმავთ — თქვენი სტილის, საჭიროებისა და განწყობის მიხედვით."
-          />
-          <Reveal delay={0.15}>
-            <a href="#pricing" className="btn-ghost-light">
-              სრული ფასები <ArrowUpRight size={16} />
-            </a>
-          </Reveal>
-        </div>
+        <SectionHeading
+          dark
+          eyebrow="მომსახურებები"
+          title="ყველაფერი თქვენი სილამაზისთვის — ერთ სივრცეში"
+          text="თითოეულ პროცედურას ინდივიდუალურად ვგეგმავთ — თქვენი სტილის, საჭიროებისა და განწყობის მიხედვით."
+        />
 
         <motion.div
           variants={stagger}
@@ -53,10 +48,10 @@ export function Services({ categories, services, prices, gallery }: Props) {
           viewport={{ once: true, margin: '-60px' }}
           className="scrollbar-none -mx-5 mt-12 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-16 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-px sm:overflow-hidden sm:bg-ivory/10 sm:px-0 sm:pb-0 lg:mt-20 xl:grid-cols-4"
         >
-          {cards.map(({ category, list, image, from }, i) => (
-            <motion.a
+          {cards.map(({ category, list, image }, i) => (
+            <MotionLink
               key={category.id}
-              href="#pricing"
+              to={categoryPath(category)}
               variants={fadeUp}
               className="group relative flex min-h-[400px] w-[80vw] max-w-[340px] shrink-0 snap-start flex-col overflow-hidden border border-ivory/10 bg-ink p-7 sm:min-h-[460px] sm:w-auto sm:max-w-none sm:border-0 sm:p-8"
             >
@@ -88,13 +83,9 @@ export function Services({ categories, services, prices, gallery }: Props) {
                     </li>
                   ))}
                 </ul>
-                {from !== null && (
-                  <p className="mt-6 text-xs text-ivory/50">
-                    ფასი <span className="font-display text-xl text-champagne">{formatPrice(from)}</span>-დან
-                  </p>
-                )}
+                <p className="mt-6 text-xs text-ivory/50 transition-colors duration-500 group-hover:text-ivory/80">დეტალები და ფასები</p>
               </div>
-            </motion.a>
+            </MotionLink>
           ))}
         </motion.div>
         {cards.length > 1 && (
@@ -110,17 +101,16 @@ export function Services({ categories, services, prices, gallery }: Props) {
               <h3 className="heading-xl mt-4 text-[28px] sm:text-[36px]">ჩვენი სტუმრების ფავორიტები</h3>
             </Reveal>
             <div className="scrollbar-none -mx-5 mt-10 flex snap-x snap-mandatory scroll-px-5 gap-5 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
-              {featured.map((s, i) => {
-                const p = prices.filter((x) => x.service_id === s.id);
-                const tag = p.length === 1 ? formatPriceTag(p[0], effectivePrice(p[0])) : p.length ? `${formatPrice(Math.min(...p.map(effectivePrice)))}-დან` : null;
+              {featured.map(({ service: s, category }, i) => {
                 return (
-                  <motion.article
+                  <MotionLink
                     key={s.id}
+                    to={`${categoryPath(category)}#${serviceAnchor(s)}`}
                     initial={{ opacity: 0, y: 40 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ duration: 0.9, delay: (i % 3) * 0.1, ease: EASE }}
-                    className="group w-[78vw] shrink-0 snap-start sm:w-[46vw] lg:w-auto"
+                    className="group block w-[78vw] shrink-0 snap-start sm:w-[46vw] lg:w-auto"
                   >
                     <div className="relative aspect-[4/5] overflow-hidden bg-ink-800">
                       {s.image_url ? (
@@ -130,7 +120,6 @@ export function Services({ categories, services, prices, gallery }: Props) {
                           <span className="font-display text-[120px] italic text-champagne/15">{s.name.charAt(0)}</span>
                         </div>
                       )}
-                      {tag && <span className="absolute right-4 top-4 rounded-full bg-ivory/95 px-3.5 py-1.5 text-xs text-ink">{tag}</span>}
                     </div>
                     <h4 className="mt-5 font-serif text-xl font-light">{s.name}</h4>
                     {s.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ivory/55">{s.description}</p>}
@@ -139,7 +128,7 @@ export function Services({ categories, services, prices, gallery }: Props) {
                         <Clock size={13} /> ~{s.duration_minutes} წთ
                       </p>
                     )}
-                  </motion.article>
+                  </MotionLink>
                 );
               })}
             </div>

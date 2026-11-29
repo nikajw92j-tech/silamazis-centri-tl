@@ -113,3 +113,27 @@ export function useSiteData(): SiteData {
 export function effectivePrice(p: Price): number {
   return p.price_type === 'fixed' && p.discount_enabled && p.promo_price !== null ? p.promo_price : p.price;
 }
+
+const OTHER: Category = { id: '__other', name: 'სხვა მომსახურებები', slug: 'other', description: null, sort_order: 9999, is_active: true };
+
+/** Categories and services as the site shows them: services without an (active) category are grouped under "სხვა". */
+export function useCatalog() {
+  const { categories, services } = useSiteData();
+  return useMemo(() => {
+    const ids = new Set(categories.map((c) => c.id));
+    const svcs = services.map((s) => (s.category_id && ids.has(s.category_id) ? s : { ...s, category_id: OTHER.id }));
+    const cats = svcs.some((s) => s.category_id === OTHER.id) ? [...categories, OTHER] : categories;
+    return { cats, svcs };
+  }, [categories, services]);
+}
+
+export const categorySlug = (c: Category) => c.slug || c.id;
+/** The service details page of a category, e.g. /services/hair */
+export const categoryPath = (c: Category) => `/services/${encodeURIComponent(categorySlug(c))}`;
+/** Anchor of a single service on its category page. */
+export const serviceAnchor = (s: Service) => `service-${s.id}`;
+
+/** A category's photo: its first service with a photo, else a gallery photo of that category. */
+export function categoryImage(c: Category, list: Service[], gallery: GalleryItem[]): string | null {
+  return list.find((s) => s.image_url)?.image_url ?? gallery.find((g) => g.category_id === c.id)?.image_url ?? null;
+}

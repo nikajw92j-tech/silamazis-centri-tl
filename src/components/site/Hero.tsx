@@ -1,8 +1,11 @@
 import { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { ArrowDown } from 'lucide-react';
 import type { Settings } from '../../lib/types';
 import { EASE } from './primitives';
+
+const MotionLink = motion.create(Link);
 
 export function Hero({ settings }: { settings: Settings | null }) {
   const ref = useRef<HTMLElement>(null);
@@ -90,17 +93,17 @@ export function Hero({ settings }: { settings: Settings | null }) {
           transition={{ duration: 1, delay: 1.5, ease: EASE }}
           className="mt-10 flex flex-wrap gap-3"
         >
-          <a href="#booking" className="btn-light">
+          <Link to="/booking" className="btn-light">
             ჯავშნის მოთხოვნა
-          </a>
-          <a href="#services" className="btn-ghost-light">
+          </Link>
+          <Link to="/#services" className="btn-ghost-light">
             მომსახურებები
-          </a>
+          </Link>
         </motion.div>
       </motion.div>
 
-      <motion.a
-        href="#about"
+      <MotionLink
+        to="/#about"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 2.2, duration: 1 }}
@@ -110,7 +113,7 @@ export function Hero({ settings }: { settings: Settings | null }) {
         <motion.span animate={{ y: [0, 6, 0] }} transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}>
           <ArrowDown size={16} strokeWidth={1.25} />
         </motion.span>
-      </motion.a>
+      </MotionLink>
     </section>
   );
 }

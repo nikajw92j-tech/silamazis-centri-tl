@@ -52,6 +52,8 @@ export interface Branch {
   phones: string[];
   map_url: string | null;
   map_embed_url: string | null;
+  /** Number that WhatsApp booking requests for this branch go to; null = not offered. */
+  whatsapp: string | null;
   is_active: boolean;
   sort_order: number;
 }
@@ -74,7 +76,10 @@ export interface Appointment {
   customer_name: string;
   phone: string;
   service_id: string | null;
+  /** Snapshot of the requested services, "; "-separated when there are several. */
   service_name: string | null;
+  /** Every requested service + price option (migration 0010); null for older requests. */
+  service_items?: { service_id: string | null; price_id: string | null; name: string }[] | null;
   preferred_date: string;
   preferred_time: string;
   message: string | null;

@@ -173,7 +173,7 @@ begin
     ('hair', 3,  'მამაკაცის თმის გადაპარსვა',            'fixed', 15, null, false, null, null),
     ('hair', 4,  'მამაკაცის გრძელი თმის შეჭრა',          'fixed', 20, null, false, null, null),
     ('hair', 5,  'ქალის თმის შეჭრა',                      'fixed', 25, null, true,  '/images/hair-long-layers.jpg', null),
-    ('hair', 6,  'წინამოს (ცოლკის) შეჭრა',               'fixed', 10, null, false, null, null),
+    ('hair', 6,  'წინამოს (ჩოლკის) შეჭრა',               'fixed', 10, null, false, null, null),
     ('hair', 7,  'ქალის თმის დავარცხნა / გასწორება',     'fixed', 25, null, false, null, null),
     ('hair', 8,  'ქალის თმის ფენით დახვევა',             'range', 30, 35,   false, null, null),
     ('hair', 9,  'ქალის თმის აპარატით დახვევა',          'range', 40, 50,   false, null, null),

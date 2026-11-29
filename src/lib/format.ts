@@ -42,6 +42,20 @@ export function telHref(phone: string): string {
   return d.length === 9 ? `tel:+995${d}` : `tel:${main.replace(/[^0-9+]/g, '')}`;
 }
 
+/**
+ * wa.me link to a stored number (Georgian numbers → 995…), with an optional
+ * pre-filled message. Uses the same number rules as telHref.
+ */
+export function whatsappHref(phone: string, text?: string): string {
+  const digits = telHref(phone).replace(/\D/g, '');
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+
+/** The services of a booking request, one per line ("; "-separated in the snapshot). */
+export function serviceLines(serviceName: string | null): string[] {
+  return (serviceName ?? '').split('; ').map((s) => s.trim()).filter(Boolean);
+}
+
 const MONTHS = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'];
 const MONTHS_SHORT = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ'];
 /** ISO weekdays 1..7 → index 0..6 */
@@ -93,7 +107,8 @@ export function errorMessage(err: unknown): string {
   if (msg.includes('pricing_range_max')) return 'დიაპაზონის ზედა ზღვარი უნდა იყოს ქვედაზე მეტი.';
   if (msg.includes('pricing_promo_fixed_only')) return 'აქციის ფასი შესაძლებელია მხოლოდ ფიქსირებულ ფასზე.';
   if (msg.includes('branches_phones_check') || msg.includes('phones')) return 'ტელეფონის ნომერი არასწორია.';
-  if (msg.includes('map_embed_url')) return 'რუკის ჩასმის ბმული უნდა იწყებოდეს https://www.google.com/maps/embed';
+  if (msg.includes('branches_whatsapp_check')) return 'WhatsApp-ის ნომერი არასწორია (9–15 ციფრი; დასაშვებია +, ( ), - და ჰარი).';
+  if (msg.includes('map_embed_url')) return 'რუკის ჩასმის ბმული არასწორია: გამოიყენეთ Google Maps-ის „Embed a map“ ბმული ან …&output=embed ბმული.';
   if (e?.code === '23514') return 'შეყვანილი მონაცემები არასწორია.';
   if (e?.code === '42501' || /row-level security|permission denied/i.test(msg)) return 'ამ მოქმედების უფლება არ გაქვთ.';
   if (/Failed to fetch|NetworkError/i.test(msg)) return 'კავშირის შეცდომა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.';

@@ -3,7 +3,8 @@
 A Georgian-language public website and admin dashboard for a beauty center.
 Stack: React + TypeScript + Vite + Tailwind CSS + Framer Motion, with Supabase for PostgreSQL, Auth, Storage and Realtime.
 
-- Public site: `/`. Sections: Hero, About, Services, Pricing, Gallery, Why T&L, Booking, Contact.
+- Public site: `/` (Hero, About, Services, Why T&L), `/services/<category>` (one page per service direction with its services and prices, e.g. `/services/hair`), `/gallery` (all photos, filter, lightbox), `/contact` (branches with maps, hours, contact form) and `/booking`. Prices appear only on the service and booking pages.
+- Booking: on the service pages the visitor ticks any number of rows (service + price option, from any categories — each shows a green check; ticking again removes it). The choice is kept while moving between pages (for the browser session). A fixed „დაჯავშნა“ (Book Now) bar opens the booking modal on the same page (dark blurred overlay; closes with ×, Escape or a click outside), listing every chosen option. Inside, they choose **Online** (one request with all chosen services, saved to the database and confirmed by an admin) or **WhatsApp** (name, phone, date, time, then branch → WhatsApp opens with a ready-made message listing all services, to that branch's WhatsApp number). The general „ჩაწერა“ buttons (navbar, footer, home) open the same booking panel on `/booking`, where services can also be added or removed.
 - Admin panel: `/admin`. Requires email and password; there is no public registration page.
 
 All content comes from the database: services, prices, gallery, settings, appointments and messages.
@@ -39,7 +40,7 @@ Bookings sent while the computer is off are not received, and admin changes appe
    1. `supabase/migrations/0001_schema.sql`: tables, constraints, RLS, storage bucket, RPCs and realtime.
    2. `supabase/migrations/0002_seed.sql`: initial content.
    3. `supabase/migrations/0003_official_pricing_branches.sql`: price types (fixed / range / from), the `branches` table, and the official T&L price list (91 services, 8 categories) and both branches. It replaces the demo services once and is safe to re-run.
-   4. `0004_gallery_photos.sql` (19 salon photos in `public/images/gallery/`) and `0005_price_corrections.sql` (ძაფები → 120 ₾; RF ლიფტინგი 120 ₾ confirmed for 5 sessions). Both apply once.
+   4. `0004_gallery_photos.sql` (19 salon photos in `public/images/gallery/`), `0005_price_corrections.sql` (ძაფები → 120 ₾; RF ლიფტინგი 120 ₾ confirmed for 5 sessions), `0006_service_photos.sql` (laser and cosmetology card photos), `0007_branch_maps.sql` (map and Google Maps link for both branches), `0008_branch_whatsapp.sql` (WhatsApp booking number per branch: ნაძალადევი 599 235 400, დიდი დიღომი 596 904 050), `0009_spelling_cholka.sql` (spelling „ჩოლკა“) and `0010_multi_service_appointments.sql` (several services in one booking request). 0007–0009 apply once; 0010 is safe to re-run.
 3. Go to **Authentication → Sign In / Providers → Email** and turn **off** "Allow new users to sign up".
    Admins are created only by you (see step 3). Even if sign-ups stayed on, a new account would get no access: every permission check uses the `admins` table.
 4. Go to **Project Settings → API** and copy the **Project URL** and the **anon public** key.
@@ -90,7 +91,7 @@ Migration `0003` loads the official price list (kept verbatim in `scripts/offici
 
 - **Price types** (`pricing.price_type`): `fixed` → „25 ₾“, `range` → „30–35 ₾“ (`price` = min, `price_max` = max), `from` → „70 ₾-დან“. Change the type at any time in **ფასების მართვა** or in the service editor. Promo prices apply only to fixed prices.
 - **Flagged for review** (`pricing.needs_review` + `review_note`): values that were entered exactly as supplied but look ambiguous. They show a banner in **ფასების მართვა**; switch off „გადასამოწმებელი“ once checked.
-- **Branches** (**ფილიალები**): name, address, any number of phone numbers, Google Maps link and embed. Without a map the site shows a „რუკა მალე დაემატება“ placeholder. Text in brackets in a phone number, e.g. „(1)“, is shown but not dialled.
+- **Branches** (**ფილიალები**): name, address, any number of phone numbers, WhatsApp number for WhatsApp booking (empty = the branch is not offered there), Google Maps link and embed. The embed accepts Google's „Embed a map“ link (`https://www.google.com/maps/embed?pb=…`) or a simple `https://maps.google.com/maps?q=<lat>,<lng>&z=16&output=embed` link. Without a map the site shows a „რუკა მალე დაემატება“ placeholder. Text in brackets in a phone number, e.g. „(1)“, is shown but not dialled.
 - **Still to check:** opening hours in **Website settings** are the original placeholder values. Replace or add photos in **Gallery**.
 
 ---
@@ -124,15 +125,15 @@ Migration `0003` loads the official price list (kept verbatim in `scripts/offici
 
 ### Database tables
 
-`admins`, `service_categories`, `services`, `pricing` (→ services, cascade), `branches`, `gallery` (→ categories), `appointments` (→ services, with a "category — service" name snapshot), `contact_messages`, `website_settings` (single row), `app_migrations` (internal).
+`admins`, `service_categories`, `services`, `pricing` (→ services, cascade), `branches`, `gallery` (→ categories), `appointments` (→ services, with a "category — service" name snapshot and, from 0010, every requested service + option in `service_items`), `contact_messages`, `website_settings` (single row), `app_migrations` (internal).
 
 ---
 
 ## Tests
 
 ```bash
-npm run test:db   # 67 checks: migrations, RLS (anon / non-admin / admin), validation RPCs, double-booking guard, rate limits
-npm run test:ui   # 71 checks: builds the app and drives it in headless Chrome against the real schema
+npm run test:db   # 90 checks: migrations, RLS (anon / non-admin / admin), validation RPCs, double-booking guard, rate limits
+npm run test:ui   # 214 checks: builds the app and drives it in headless Chrome against the real schema
 npm run test:local # 29 checks against the running local server, with the real supabase-js client and a browser
 ```
 

@@ -313,7 +313,7 @@ await expectOk('appointment snapshot includes the category (duplicate names)', a
 });
 await expectOk('re-running all migrations keeps admin edits (0003 applies once)', async () => {
   await admin(`update pricing set price = 16 where service_id = (select id from services where name = 'მამაკაცის თმის შეჭრა')`);
-  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0005_price_corrections.sql', '0006_service_photos.sql'])
+  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   const r = (await db.query(`select (select count(*) from services)::int s, (select count(*) from branches)::int b,
     (select p.price from pricing p join services s on s.id = p.service_id where s.name = 'მამაკაცის თმის შეჭრა') price`)).rows[0];
@@ -333,6 +333,103 @@ await expectOk('0006: laser & cosmetology cards get a photo that exists on disk'
   if (rows.length !== 3) throw new Error(JSON.stringify(rows));
   for (const r of rows) readFileSync(new URL('../public' + r.image_url, import.meta.url));
 });
+console.log('\n0007 — branch maps');
+const M7 = () => db.exec(readFileSync(new URL('../supabase/migrations/0007_branch_maps.sql', import.meta.url), 'utf8'));
+await expectOk('0007: both branches get their map embed and Google Maps link', async () => {
+  const { rows } = await anon('select map_embed_url, map_url from branches order by sort_order');
+  const want = [
+    { map_embed_url: 'https://maps.google.com/maps?q=41.7297594,44.7984403&z=16&output=embed', map_url: 'https://www.google.com/maps/search/?api=1&query=41.7297594,44.7984403' },
+    { map_embed_url: 'https://maps.google.com/maps?q=41.7891265,44.7549889&z=16&output=embed', map_url: 'https://www.google.com/maps/search/?api=1&query=41.7891265,44.7549889' },
+  ];
+  if (JSON.stringify(rows) !== JSON.stringify(want)) throw new Error(JSON.stringify(rows));
+});
+await expectOk('0007 applies once (a map removed in the admin panel stays removed)', async () => {
+  const keep = (await db.query('select map_embed_url from branches where sort_order = 2')).rows[0].map_embed_url;
+  await admin('update branches set map_embed_url = null where sort_order = 2');
+  await M7(); await M7();
+  const v = (await db.query('select map_embed_url from branches where sort_order = 2')).rows[0].map_embed_url;
+  await admin('update branches set map_embed_url = $1 where sort_order = 2', [keep]);
+  if (v !== null) throw new Error(v);
+});
+await expectOk('map embed accepts "Embed a map" and …&output=embed links', async () => {
+  const keep = (await db.query('select map_embed_url from branches where sort_order = 1')).rows[0].map_embed_url;
+  for (const u of ['https://www.google.com/maps/embed?pb=!1m18!1m12', 'https://www.google.ge/maps?q=41.7,44.8&output=embed', 'https://maps.google.com/maps?output=embed&q=x'])
+    await admin('update branches set map_embed_url = $1 where sort_order = 1', [u]);
+  await admin('update branches set map_embed_url = $1 where sort_order = 1', [keep]);
+});
+for (const [label, u] of [
+  ['look-alike host', 'https://maps.google.com.evil.example/maps?q=1&output=embed'],
+  ['plain (non-embed) maps link', 'https://maps.google.com/maps?q=41.7297594,44.7984403'],
+  ['http://', 'http://maps.google.com/maps?q=1&output=embed'],
+]) await expectFail(`map embed rejects ${label}`, () => admin('update branches set map_embed_url = $1 where sort_order = 1', [u]), /check constraint/);
+
+console.log('\n0008 — branch WhatsApp numbers');
+const M8 = () => db.exec(readFileSync(new URL('../supabase/migrations/0008_branch_whatsapp.sql', import.meta.url), 'utf8'));
+await expectOk('0008: both branches get their confirmed WhatsApp number (visible to visitors)', async () => {
+  const { rows } = await anon('select whatsapp from branches order by sort_order');
+  if (rows.map((r) => r.whatsapp).join() !== '599 235 400,596 904 050') throw new Error(JSON.stringify(rows));
+});
+await expectOk('0008 applies once (a number removed in the admin panel stays removed)', async () => {
+  await admin('update branches set whatsapp = null where sort_order = 2');
+  await M8(); await M8();
+  const v = (await db.query('select whatsapp from branches where sort_order = 2')).rows[0].whatsapp;
+  await admin(`update branches set whatsapp = '596 904 050' where sort_order = 2`);
+  if (v !== null) throw new Error(v);
+});
+await expectOk('WhatsApp number accepts local and international formats', async () => {
+  for (const v of ['+995 599 235 400', '(599) 23-54-00', '995599235400']) await admin('update branches set whatsapp = $1 where sort_order = 1', [v]);
+  await admin(`update branches set whatsapp = '599 235 400' where sort_order = 1`);
+});
+for (const [label, v] of [['letters', 'call me'], ['too short', '12345'], ['too long', '1234567890123456']])
+  await expectFail(`WhatsApp number rejects ${label}`, () => admin('update branches set whatsapp = $1 where sort_order = 1', [v]), /check constraint/);
+
+console.log('\n0009 — spelling „ჩოლკა“');
+const spelling = async () => {
+  const r = (await db.query(`select (select count(*) from services where name = 'წინამოს (ჩოლკის) შეჭრა')::int ok,
+    (select count(*) from services where name like '%ცოლკ%')::int bad`)).rows[0];
+  if (r.ok !== 1 || r.bad !== 0) throw new Error(JSON.stringify(r));
+};
+await expectOk('the price list spells „წინამოს (ჩოლკის) შეჭრა“, nothing says „ცოლკ“', spelling);
+await expectOk('0009 corrects a database that still has „ცოლკა“', async () => {
+  await db.exec(`update services set name = 'წინამოს (ცოლკის) შეჭრა' where name = 'წინამოს (ჩოლკის) შეჭრა';
+                 delete from app_migrations where id = '0009_spelling_cholka';`);
+  await db.exec(readFileSync(new URL('../supabase/migrations/0009_spelling_cholka.sql', import.meta.url), 'utf8'));
+  await spelling();
+});
+
+console.log('\n0010 — several services in one request');
+const book = (name, phone, sid, items, msg = null) =>
+  anon(`select submit_appointment($1,$2,$3,'tomorrow'::date,'16:00'::time,$4,$5::jsonb) id`, [name, phone, sid, msg, items === null ? null : JSON.stringify(items)]);
+const svcPrice = async (name) => (await db.query(`select s.id sid, p.id pid from services s join pricing p on p.service_id = s.id where s.name = $1 order by p.sort_order limit 1`, [name])).rows[0];
+const hair = await svcPrice('ქალის თმის შეჭრა');
+const nails = await svcPrice('მანიკური გელ-ლაქით');
+const apptOf = async (id) => (await db.query('select service_id, service_name, service_items, message from appointments where id = $1', [id])).rows[0];
+await expectOk('one request books several services from different categories (duplicates once)', async () => {
+  const items = [{ service_id: hair.sid, price_id: hair.pid }, { service_id: nails.sid, price_id: nails.pid }, { service_id: hair.sid, price_id: hair.pid }];
+  const a = await apptOf((await book('მრავალი მომსახურება', '+995 555 70 00 01', hair.sid, items, 'გამარჯობა')).rows[0].id);
+  if (a.service_name !== 'თმის მომსახურება — ქალის თმის შეჭრა; ფრჩხილის მომსახურება — მანიკური გელ-ლაქით'
+    || a.service_items.length !== 2 || a.service_items[1].price_id !== nails.pid || a.service_id !== hair.sid || a.message !== 'გამარჯობა') throw new Error(JSON.stringify(a));
+});
+await expectOk('the chosen price option is named in the request', async () => {
+  const v = (await db.query(`insert into pricing (service_id, label, price, price_type, currency, is_public, is_demo, sort_order)
+    values ($1, 'გრძელი ფრჩხილი', 40, 'fixed', 'GEL', true, false, 2) returning id`, [nails.sid])).rows[0].id;
+  try {
+    const a = await apptOf((await book('ვარიანტი', '+995 555 70 00 02', nails.sid, [{ service_id: nails.sid, price_id: v }, { service_id: nails.sid, price_id: nails.pid }])).rows[0].id);
+    if (a.service_name !== 'ფრჩხილის მომსახურება — მანიკური გელ-ლაქით · გრძელი ფრჩხილი; ფრჩხილის მომსახურება — მანიკური გელ-ლაქით · ძირითადი') throw new Error(a.service_name);
+  } finally {
+    await db.query('delete from pricing where id = $1', [v]);
+  }
+});
+await expectOk('without p_items it books p_service_id as before', async () => {
+  const a = await apptOf((await book('ერთი მომსახურება', '+995 555 70 00 03', nails.sid, null)).rows[0].id);
+  if (a.service_name !== 'ფრჩხილის მომსახურება — მანიკური გელ-ლაქით' || a.service_items.length !== 1) throw new Error(JSON.stringify(a));
+});
+await expectFail('rejects a price option of another service', () => book('ცუდი', '+995 555 70 00 04', hair.sid, [{ service_id: hair.sid, price_id: nails.pid }]), /ხელმისაწვდომი/);
+await expectFail('rejects an inactive service in the list', () => book('ცუდი', '+995 555 70 00 05', hair.sid, [{ service_id: hair.sid }, { service_id: inactive }]), /ხელმისაწვდომი/);
+await expectFail('rejects more than 20 services', () => book('ცუდი', '+995 555 70 00 06', hair.sid, Array.from({ length: 21 }, () => ({ service_id: hair.sid }))), /მაქსიმუმ 20/);
+await expectFail('anon still cannot write appointments directly', () => anon(`insert into appointments (customer_name, phone, preferred_date, preferred_time, service_items) values ('x y', '555123456', 'tomorrow', '12:00', '[]')`), /permission denied|row-level security/);
+await db.query(`delete from appointments where phone like '+995 555 70 00 0%'`);
+
 await expectFail('anon cannot read migration bookkeeping', () => anon('select * from app_migrations'), /permission denied/);
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

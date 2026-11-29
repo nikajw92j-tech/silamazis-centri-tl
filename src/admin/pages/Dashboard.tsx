@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { motion } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
 import type { Appointment, AppointmentStatus, Settings } from '../../lib/types';
-import { formatDate, formatTime, STATUS_LABEL, toISODate } from '../../lib/format';
+import { formatDate, formatTime, serviceLines, STATUS_LABEL, toISODate } from '../../lib/format';
 import { Skeleton } from '../../components/ui/Spinner';
 import { PageHeader, StatusBadge } from '../components';
 
@@ -203,7 +203,7 @@ export default function Dashboard() {
                     <span className="font-medium">{a.customer_name}</span>
                     <span className="block text-xs text-ink-400">{a.phone}</span>
                   </td>
-                  <td className="a-td text-ink-500">{a.service_name ?? '—'}</td>
+                  <td className="a-td text-ink-500">{serviceLines(a.service_name).map((l) => <span key={l} className="block">{l}</span>)}{!a.service_name && '—'}</td>
                   <td className="a-td whitespace-nowrap tabular-nums">
                     {formatDate(a.preferred_date)}, {formatTime(a.preferred_time)}
                   </td>

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import clsx from 'clsx';
 import { supabase } from '../../lib/supabase';
 import type { Appointment, AppointmentStatus } from '../../lib/types';
-import { errorMessage, formatDate, formatDateTime, formatTime, STATUS_LABEL, toISODate } from '../../lib/format';
+import { errorMessage, formatDate, formatDateTime, formatTime, serviceLines, STATUS_LABEL, toISODate } from '../../lib/format';
 import { Modal } from '../../components/ui/Modal';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Skeleton, Spinner } from '../../components/ui/Spinner';
@@ -198,7 +198,8 @@ export default function AppointmentsAdmin() {
                         <a href={`tel:${a.phone.replace(/\s/g, '')}`} className="block text-xs text-ink-400 hover:text-gold-dark">{a.phone}</a>
                       </td>
                       <td className="a-td text-ink-500">
-                        {a.service_name ?? '—'}
+                        {serviceLines(a.service_name).map((l) => <span key={l} className="block">{l}</span>)}
+                        {!a.service_name && '—'}
                         {a.message && <span className="block max-w-[220px] truncate text-xs text-ink-300" title={a.message}>„{a.message}“</span>}
                       </td>
                       <td className="a-td whitespace-nowrap tabular-nums">
@@ -220,7 +221,7 @@ export default function AppointmentsAdmin() {
                   <div className="flex items-start justify-between gap-3">
                     <button type="button" className="text-left" onClick={() => { setView(a); setNote(a.admin_note ?? ''); }}>
                       <p className="font-medium">{a.customer_name}</p>
-                      <p className="text-xs text-ink-400">{a.service_name}</p>
+                      {serviceLines(a.service_name).map((l) => <p key={l} className="text-xs text-ink-400">{l}</p>)}
                     </button>
                     <StatusBadge status={a.status} />
                   </div>
@@ -247,7 +248,7 @@ export default function AppointmentsAdmin() {
             <dl className="grid grid-cols-2 gap-4 rounded-xl bg-ivory-50 p-4 text-sm">
               <div><dt className="text-xs text-ink-400">კლიენტი</dt><dd className="mt-0.5 font-medium">{view.customer_name}</dd></div>
               <div><dt className="text-xs text-ink-400">ტელეფონი</dt><dd className="mt-0.5"><a className="text-gold-dark hover:underline" href={`tel:${view.phone.replace(/\s/g, '')}`}>{view.phone}</a></dd></div>
-              <div><dt className="text-xs text-ink-400">მომსახურება</dt><dd className="mt-0.5">{view.service_name ?? '—'}</dd></div>
+              <div><dt className="text-xs text-ink-400">{serviceLines(view.service_name).length > 1 ? 'მომსახურებები' : 'მომსახურება'}</dt><dd className="mt-0.5">{serviceLines(view.service_name).map((l) => <span key={l} className="block">{l}</span>)}{!view.service_name && '—'}</dd></div>
               <div><dt className="text-xs text-ink-400">სასურველი დრო</dt><dd className="mt-0.5 tabular-nums">{formatDate(view.preferred_date)}, {formatTime(view.preferred_time)}</dd></div>
               {view.message && <div className="col-span-2"><dt className="text-xs text-ink-400">კლიენტის შეტყობინება</dt><dd className="mt-0.5 whitespace-pre-line">{view.message}</dd></div>}
             </dl>

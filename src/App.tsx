@@ -4,7 +4,12 @@ import { Toaster } from 'sonner';
 import { isSupabaseConfigured } from './lib/supabase';
 import { SiteDataProvider } from './hooks/useSiteData';
 import { AuthProvider } from './hooks/useAuth';
+import SiteLayout from './components/site/SiteLayout';
 import HomePage from './components/site/HomePage';
+import ServicePage from './components/site/ServicePage';
+import GalleryPage from './components/site/GalleryPage';
+import ContactPage from './components/site/ContactPage';
+import BookingPage from './components/site/BookingPage';
 import SetupNotice from './components/SetupNotice';
 import { PageLoader } from './components/ui/Spinner';
 
@@ -33,14 +38,20 @@ export default function App() {
       />
       <Suspense fallback={<PageLoader />}>
         <Routes>
+          {/* Public site: one data load shared by all pages. */}
           <Route
-            path="/"
             element={
               <SiteDataProvider>
-                <HomePage />
+                <SiteLayout />
               </SiteDataProvider>
             }
-          />
+          >
+            <Route path="/" element={<HomePage />} />
+            <Route path="/services/:slug" element={<ServicePage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/booking" element={<BookingPage />} />
+          </Route>
           <Route
             path="/admin/*"
             element={

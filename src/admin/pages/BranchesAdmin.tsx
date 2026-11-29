@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, MapPin, Phone, Plus, Save, Store, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, MapPin, MessageCircle, Phone, Plus, Save, Store, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import clsx from 'clsx';
 import { supabase } from '../../lib/supabase';
 import type { Branch } from '../../lib/types';
-import { errorMessage, telHref } from '../../lib/format';
+import { errorMessage, telHref, whatsappHref } from '../../lib/format';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Toggle } from '../../components/ui/Toggle';
 import { Skeleton, Spinner } from '../../components/ui/Spinner';
@@ -13,7 +13,12 @@ import { EmptyState, PageHeader } from '../components';
 type Draft = Omit<Branch, 'id' | 'sort_order'> & { id: string; sort_order: number; isNew?: boolean };
 
 const PHONE_RE = /^[0-9+() -]{6,30}$/;
-const EMBED_RE = /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/i;
+// Same rule as the branches_whatsapp_check constraint (migration 0008).
+const isWhatsapp = (v: string) => /^\+?[0-9() -]+$/.test(v) && v.length <= 30 && v.replace(/\D/g, '').length >= 9 && v.replace(/\D/g, '').length <= 15;
+// Same rule as the branches_map_embed_url_check constraint (migration 0007):
+// "Share → Embed a map" (…/maps/embed?pb=…) or a simple …/maps?q=…&output=embed link.
+const EMBED_RE =
+  /^https:\/\/((www\.)?google\.[a-z]{2,3}(\.[a-z]{2})?\/maps\/embed|(maps|www)\.google\.[a-z]{2,3}(\.[a-z]{2})?\/maps\?([^#]*&)?output=embed(&|$))/i;
 
 const toDraft = (b: Branch): Draft => ({ ...b, phones: [...(b.phones ?? [])] });
 
@@ -22,14 +27,15 @@ function validate(d: Draft): string | null {
   const phones = d.phones.map((p) => p.trim()).filter(Boolean);
   const bad = phones.find((p) => !PHONE_RE.test(p));
   if (bad) return `ტელეფონის ნომერი არასწორია: „${bad}“ (დასაშვებია ციფრები, +, ( ), - და ჰარი).`;
+  if (d.whatsapp?.trim() && !isWhatsapp(d.whatsapp.trim())) return 'WhatsApp-ის ნომერი არასწორია (9–15 ციფრი; დასაშვებია +, ( ), - და ჰარი).';
   if (d.map_url?.trim() && !/^https:\/\//i.test(d.map_url.trim())) return 'Google Maps-ის ბმული უნდა იწყებოდეს https://-ით.';
   if (d.map_embed_url?.trim() && !EMBED_RE.test(d.map_embed_url.trim()))
-    return 'რუკის ჩასმის ბმული უნდა იწყებოდეს https://www.google.com/maps/embed…';
+    return 'რუკის ჩასმის ბმული არასწორია: გამოიყენეთ Google Maps-ის „Embed a map“ ბმული (https://www.google.com/maps/embed…) ან …&output=embed ბმული.';
   return null;
 }
 
 /** Accepts either the embed URL or the whole <iframe …> snippet Google gives you. */
-const extractEmbed = (v: string) => v.match(/src="([^"]+)"/)?.[1] ?? v;
+const extractEmbed = (v: string) => v.match(/src="([^"]+)"/)?.[1]?.replace(/&amp;/g, '&') ?? v;
 
 export default function BranchesAdmin() {
   const [items, setItems] = useState<Draft[]>([]);
@@ -58,7 +64,7 @@ export default function BranchesAdmin() {
     const id = `new-${Date.now()}`;
     setItems((l) => [
       ...l,
-      { id, isNew: true, name: '', address: '', phones: [''], map_url: '', map_embed_url: '', is_active: true, sort_order: Math.max(0, ...l.map((d) => d.sort_order)) + 1 },
+      { id, isNew: true, name: '', address: '', phones: [''], map_url: '', map_embed_url: '', whatsapp: '', is_active: true, sort_order: Math.max(0, ...l.map((d) => d.sort_order)) + 1 },
     ]);
   };
 
@@ -72,6 +78,7 @@ export default function BranchesAdmin() {
       phones: d.phones.map((p) => p.trim()).filter(Boolean),
       map_url: d.map_url?.trim() || null,
       map_embed_url: d.map_embed_url?.trim() || null,
+      whatsapp: d.whatsapp?.trim() || null,
       is_active: d.is_active,
       sort_order: d.sort_order,
     };
@@ -190,6 +197,30 @@ export default function BranchesAdmin() {
                     )}
                     <p className="mt-2 text-[11px] leading-relaxed text-ink-400">ფრჩხილებში ჩაწერილი ნაწილი, მაგ. „(1)“, საიტზე ჩანს, მაგრამ ზარისას არ აიკრიფება.</p>
                   </fieldset>
+
+                  <div>
+                    <label className="a-label" htmlFor={`b-wa-${d.id}`}>WhatsApp ჯავშნისთვის</label>
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <MessageCircle size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
+                        <input
+                          id={`b-wa-${d.id}`}
+                          className={clsx('a-input pl-10 tabular-nums', d.whatsapp?.trim() && !isWhatsapp(d.whatsapp.trim()) && '!border-red-400')}
+                          type="tel"
+                          maxLength={30}
+                          value={d.whatsapp ?? ''}
+                          onChange={(e) => set(d.id, { whatsapp: e.target.value })}
+                          placeholder="მაგ. 599 12 34 56"
+                        />
+                      </div>
+                      {d.whatsapp?.trim() && isWhatsapp(d.whatsapp.trim()) && (
+                        <a href={whatsappHref(d.whatsapp)} target="_blank" rel="noreferrer" className="hidden text-[11px] text-ink-400 hover:text-gold-dark sm:block" title="შემოწმება WhatsApp-ში">
+                          {whatsappHref(d.whatsapp).replace('https://', '')}
+                        </a>
+                      )}
+                    </div>
+                    <p className="mt-2 text-[11px] leading-relaxed text-ink-400">ამ ნომერზე იგზავნება საიტიდან WhatsApp-ით ჯავშნის მოთხოვნები. ცარიელის შემთხვევაში ფილიალი WhatsApp-ით ჯავშანში არ ჩანს.</p>
+                  </div>
 
                   <div className="rounded-xl bg-ivory-50 p-4">
                     <p className="mb-3 text-xs font-medium text-ink-500">Google Maps</p>

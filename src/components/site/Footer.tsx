@@ -1,9 +1,12 @@
+import { Link } from 'react-router-dom';
 import type { Branch, Settings } from '../../lib/types';
+import { useBookingHref } from './Navbar';
 import { telHref } from '../../lib/format';
 import { FacebookIcon, InstagramIcon } from './primitives';
 
 export function Footer({ settings, branches = [] }: { settings: Settings | null; branches?: Branch[] }) {
   const since = settings?.founded_year ?? 2002;
+  const bookingHref = useBookingHref();
   return (
     <footer className="grain relative overflow-hidden bg-ink pt-20 text-ivory">
       <div className="container-luxe relative">
@@ -13,12 +16,11 @@ export function Footer({ settings, branches = [] }: { settings: Settings | null;
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-ivory/50">სილამაზე და ზრუნვა {since} წლიდან.</p>
           </div>
           <nav className="grid grid-cols-2 gap-3 text-sm text-ivory/60" aria-label="ქვედა ნავიგაცია">
-            <a href="#about" className="hover:text-ivory">ჩვენ შესახებ</a>
-            <a href="#services" className="hover:text-ivory">მომსახურებები</a>
-            <a href="#pricing" className="hover:text-ivory">ფასები</a>
-            <a href="#gallery" className="hover:text-ivory">გალერეა</a>
-            <a href="#booking" className="hover:text-ivory">ჩაწერა</a>
-            <a href="#contact" className="hover:text-ivory">კონტაქტი</a>
+            <Link to="/#about" className="hover:text-ivory">ჩვენ შესახებ</Link>
+            <Link to="/#services" className="hover:text-ivory">მომსახურებები</Link>
+            <Link to="/gallery" className="hover:text-ivory">გალერეა</Link>
+            <Link to={bookingHref} className="hover:text-ivory">ჩაწერა</Link>
+            <Link to="/contact" className="hover:text-ivory">კონტაქტი</Link>
           </nav>
           <div className="flex gap-3 md:justify-end">
             {settings?.instagram_url && (

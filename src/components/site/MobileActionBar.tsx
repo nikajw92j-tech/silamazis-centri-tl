@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, MapPin, Phone, X } from 'lucide-react';
 import type { Branch } from '../../lib/types';
 import { telHref } from '../../lib/format';
 import { EASE } from './primitives';
+import { useBookingHref } from './Navbar';
 
 /**
  * Phone-only bottom bar: one tap to call a branch or jump to the booking form.
  * Appears after the hero and steps aside while the booking / contact forms are on screen.
  */
-export function MobileActionBar({ branches }: { branches: Branch[] }) {
+export function MobileActionBar({ branches, hidden = false }: { branches: Branch[]; hidden?: boolean }) {
+  const { pathname } = useLocation();
+  const bookingHref = useBookingHref();
   const [pastHero, setPastHero] = useState(false);
   const [formInView, setFormInView] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -20,6 +24,7 @@ export function MobileActionBar({ branches }: { branches: Branch[] }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     const targets = ['booking', 'contact'].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
     const visible = new Set<Element>();
+    setFormInView(false);
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => (e.isIntersecting ? visible.add(e.target) : visible.delete(e.target)));
@@ -32,7 +37,7 @@ export function MobileActionBar({ branches }: { branches: Branch[] }) {
       window.removeEventListener('scroll', onScroll);
       io.disconnect();
     };
-  }, []);
+  }, [pathname]); // each page has its own forms to watch
 
   useEffect(() => {
     if (!sheet) return;
@@ -42,7 +47,7 @@ export function MobileActionBar({ branches }: { branches: Branch[] }) {
   }, [sheet]);
 
   const withPhones = branches.filter((b) => b.phones.length);
-  const show = pastHero && !formInView;
+  const show = pastHero && !formInView && !hidden;
 
   return (
     <>
@@ -62,9 +67,9 @@ export function MobileActionBar({ branches }: { branches: Branch[] }) {
                   <Phone size={16} /> დარეკვა
                 </button>
               )}
-              <a href="#booking" className="btn-dark flex-1 !py-3">
+              <Link to={bookingHref} className="btn-dark flex-1 !py-3">
                 <CalendarDays size={16} /> ჩაწერა
-              </a>
+              </Link>
             </div>
           </motion.div>
         )}

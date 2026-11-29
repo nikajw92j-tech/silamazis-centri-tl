@@ -2,13 +2,18 @@ import { useState, type FormEvent } from 'react';
 import { ArrowUpRight, Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
-import type { Branch, Settings } from '../../lib/types';
+import type { Branch } from '../../lib/types';
 import { errorMessage, telHref } from '../../lib/format';
+import { useSiteData } from '../../hooks/useSiteData';
 import { Spinner } from '../ui/Spinner';
 import clsx from 'clsx';
-import { FacebookIcon, InstagramIcon, Reveal, SectionHeading } from './primitives';
+import { PageHero } from './PageHero';
+import { FacebookIcon, InstagramIcon, Reveal, usePageTitle } from './primitives';
 
-export function Contact({ settings, branches }: { settings: Settings | null; branches: Branch[] }) {
+/** /contact — branches (address, phones, map), e-mail, hours, social links and the contact form. */
+export default function ContactPage() {
+  const { settings, branches } = useSiteData();
+  usePageTitle('კონტაქტი', settings?.business_name);
   const [form, setForm] = useState({ name: '', phone: '', email: '', message: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,94 +49,95 @@ export function Contact({ settings, branches }: { settings: Settings | null; bra
   const mapQuery = branches.length ? null : settings?.map_query || settings?.address;
 
   return (
-    <section id="contact" className="py-24 sm:py-32 lg:py-40">
-      <div className="container-luxe">
-        <SectionHeading eyebrow="კონტაქტი" title="გველოდებით" text="მოგვწერეთ, დაგვირეკეთ ან გვეწვიეთ — სიამოვნებით გიპასუხებთ ყველა კითხვაზე." />
-
-        {branches.length > 0 && (
-          <div className={clsx('mt-16 grid gap-6', branches.length > 1 && 'lg:grid-cols-2')}>
-            {branches.map((b, i) => (
-              <BranchCard key={b.id} branch={b} index={i} />
-            ))}
-          </div>
-        )}
-
-        <div className="mt-16 grid gap-14 lg:grid-cols-12 lg:gap-20">
-          <Reveal className="lg:col-span-5">
-            {items.length > 0 && <ul className="divide-y divide-ink/10 border-y border-ink/10">
-              {items.map(({ icon: Icon, label, value, href }) => (
-                <li key={label} className="flex gap-5 py-6">
-                  <Icon size={20} strokeWidth={1.25} className="mt-0.5 shrink-0 text-gold" />
-                  <div>
-                    <span className="block text-xs text-ink-400">{label}</span>
-                    {href ? (
-                      <a href={href} className="mt-1 block font-serif text-lg text-ink hover:text-gold-dark">
-                        {value}
-                      </a>
-                    ) : (
-                      <span className="mt-1 block whitespace-pre-line font-serif text-lg leading-relaxed text-ink">{value}</span>
-                    )}
-                  </div>
-                </li>
+    <>
+      <PageHero eyebrow="კონტაქტი" title="გველოდებით" text="მოგვწერეთ, დაგვირეკეთ ან გვეწვიეთ — სიამოვნებით გიპასუხებთ ყველა კითხვაზე." />
+      <section id="contact" className="py-16 sm:py-24 lg:py-32">
+        <div className="container-luxe">
+          {branches.length > 0 && (
+            <div className={clsx('grid gap-6', branches.length > 1 && 'lg:grid-cols-2')}>
+              {branches.map((b, i) => (
+                <BranchCard key={b.id} branch={b} index={i} />
               ))}
-            </ul>}
-            <div className={clsx('flex gap-3', items.length > 0 && 'mt-8')}>
-              {settings?.instagram_url && (
-                <a href={settings.instagram_url} target="_blank" rel="noreferrer" className="btn-outline !px-5">
-                  <InstagramIcon size={16} /> Instagram
-                </a>
-              )}
-              {settings?.facebook_url && (
-                <a href={settings.facebook_url} target="_blank" rel="noreferrer" className="btn-outline !px-5">
-                  <FacebookIcon size={16} /> Facebook
-                </a>
-              )}
             </div>
-          </Reveal>
+          )}
 
-          <Reveal delay={0.1} className="lg:col-span-7">
-            <form onSubmit={submit} noValidate className="grid gap-7 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
-                <span className="text-xs text-ink-400">სახელი</span>
-                <input className="field-luxe" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} autoComplete="name" />
-              </label>
-              <label className="block">
-                <span className="text-xs text-ink-400">ტელეფონი</span>
-                <input className="field-luxe" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} maxLength={25} autoComplete="tel" />
-              </label>
-              <label className="block">
-                <span className="text-xs text-ink-400">ელ. ფოსტა</span>
-                <input className="field-luxe" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} maxLength={150} autoComplete="email" />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-xs text-ink-400">შეტყობინება</span>
-                <textarea className="field-luxe min-h-[120px] resize-y" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={3000} />
-              </label>
-              {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2" role="alert">{error}</p>}
-              <div className="sm:col-span-2">
-                <button type="submit" disabled={sending} className="btn-dark min-w-[180px]">
-                  {sending ? <Spinner /> : 'გაგზავნა'}
-                </button>
+          <div className={clsx('grid gap-14 lg:grid-cols-12 lg:gap-20', branches.length > 0 && 'mt-16 sm:mt-20')}>
+            <Reveal className="lg:col-span-5">
+              {items.length > 0 && <ul className="divide-y divide-ink/10 border-y border-ink/10">
+                {items.map(({ icon: Icon, label, value, href }) => (
+                  <li key={label} className="flex gap-5 py-6">
+                    <Icon size={20} strokeWidth={1.25} className="mt-0.5 shrink-0 text-gold" />
+                    <div>
+                      <span className="block text-xs text-ink-400">{label}</span>
+                      {href ? (
+                        <a href={href} className="mt-1 block font-serif text-lg text-ink hover:text-gold-dark">
+                          {value}
+                        </a>
+                      ) : (
+                        <span className="mt-1 block whitespace-pre-line font-serif text-lg leading-relaxed text-ink">{value}</span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>}
+              <div className={clsx('flex gap-3', items.length > 0 && 'mt-8')}>
+                {settings?.instagram_url && (
+                  <a href={settings.instagram_url} target="_blank" rel="noreferrer" className="btn-outline !px-5">
+                    <InstagramIcon size={16} /> Instagram
+                  </a>
+                )}
+                {settings?.facebook_url && (
+                  <a href={settings.facebook_url} target="_blank" rel="noreferrer" className="btn-outline !px-5">
+                    <FacebookIcon size={16} /> Facebook
+                  </a>
+                )}
               </div>
-            </form>
-          </Reveal>
-        </div>
+            </Reveal>
 
-        {mapQuery && (
-          <Reveal className="mt-20">
-            <div className="aspect-[16/9] overflow-hidden bg-champagne-100 sm:aspect-[21/8]">
-              <iframe
-                title="რუკა"
-                src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
-                className="h-full w-full grayscale-[0.85] sepia-[0.15] transition duration-700 hover:grayscale-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-            </div>
-          </Reveal>
-        )}
-      </div>
-    </section>
+            <Reveal delay={0.1} className="lg:col-span-7">
+              <form onSubmit={submit} noValidate className="grid gap-7 sm:grid-cols-2">
+                <label className="block sm:col-span-2">
+                  <span className="text-xs text-ink-400">სახელი</span>
+                  <input className="field-luxe" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} autoComplete="name" />
+                </label>
+                <label className="block">
+                  <span className="text-xs text-ink-400">ტელეფონი</span>
+                  <input className="field-luxe" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} maxLength={25} autoComplete="tel" />
+                </label>
+                <label className="block">
+                  <span className="text-xs text-ink-400">ელ. ფოსტა</span>
+                  <input className="field-luxe" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} maxLength={150} autoComplete="email" />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="text-xs text-ink-400">შეტყობინება</span>
+                  <textarea className="field-luxe min-h-[120px] resize-y" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={3000} />
+                </label>
+                {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2" role="alert">{error}</p>}
+                <div className="sm:col-span-2">
+                  <button type="submit" disabled={sending} className="btn-dark min-w-[180px]">
+                    {sending ? <Spinner /> : 'გაგზავნა'}
+                  </button>
+                </div>
+              </form>
+            </Reveal>
+          </div>
+
+          {mapQuery && (
+            <Reveal className="mt-20">
+              <div className="aspect-[16/9] overflow-hidden bg-champagne-100 sm:aspect-[21/8]">
+                <iframe
+                  title="რუკა"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
+                  className="h-full w-full grayscale-[0.85] sepia-[0.15] transition duration-700 hover:grayscale-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            </Reveal>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
 

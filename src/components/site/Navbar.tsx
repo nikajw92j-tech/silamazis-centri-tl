@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -6,17 +7,28 @@ import type { Branch, Settings } from '../../lib/types';
 import { telHref } from '../../lib/format';
 import { EASE, FacebookIcon, InstagramIcon } from './primitives';
 
-const LINKS = [
-  { href: '#about', label: 'ჩვენ შესახებ' },
-  { href: '#services', label: 'მომსახურებები' },
-  { href: '#pricing', label: 'ფასები' },
-  { href: '#gallery', label: 'გალერეა' },
-  { href: '#contact', label: 'კონტაქტი' },
+// Home page sections are /#anchors; gallery and contact are pages of their own.
+export const NAV_LINKS = [
+  { to: '/#about', label: 'ჩვენ შესახებ' },
+  { to: '/#services', label: 'მომსახურებები' },
+  { to: '/gallery', label: 'გალერეა' },
+  { to: '/contact', label: 'კონტაქტი' },
 ];
+
+const MotionLink = motion.create(Link);
+
+/** The fixed "ჩაწერა" buttons open /booking (the chosen services are kept by the booking selection). */
+export function useBookingHref() {
+  return '/booking';
+}
+
+/** The page a link points to is open (service pages count as "მომსახურებები"). */
+const isCurrent = (to: string, pathname: string) =>
+  to === '/#services' ? pathname.startsWith('/services/') : !to.includes('#') && pathname === to;
 
 export function Logo({ light }: { light?: boolean }) {
   return (
-    <a href="#top" className="group flex items-center gap-3" aria-label="სილამაზის ცენტრი T&L — მთავარი">
+    <Link to="/" className="group flex items-center gap-3" aria-label="სილამაზის ცენტრი T&L — მთავარი">
       <span className={clsx('font-display text-[30px] italic leading-none transition-colors', light ? 'text-ivory' : 'text-ink')}>T&amp;L</span>
       <span className={clsx('hidden h-7 w-px sm:block', light ? 'bg-ivory/30' : 'bg-ink/20')} />
       <span className={clsx('hidden text-[11px] leading-tight tracking-[0.12em] sm:block', light ? 'text-ivory/80' : 'text-ink-500')}>
@@ -24,11 +36,13 @@ export function Logo({ light }: { light?: boolean }) {
         <br />
         ცენტრი
       </span>
-    </a>
+    </Link>
   );
 }
 
 export function Navbar({ settings, branches = [] }: { settings: Settings | null; branches?: Branch[] }) {
+  const { pathname } = useLocation();
+  const bookingHref = useBookingHref();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -59,23 +73,28 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
         <div className="container-luxe flex items-center justify-between">
           <Logo light={light} />
           <nav className="hidden items-center gap-9 lg:flex" aria-label="მთავარი ნავიგაცია">
-            {LINKS.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className={clsx(
-                  'relative text-[13px] tracking-wide transition-colors after:absolute after:-bottom-1.5 after:left-0 after:h-px after:w-0 after:bg-current after:transition-all after:duration-500 hover:after:w-full',
-                  light ? 'text-ivory/85 hover:text-ivory' : 'text-ink-500 hover:text-ink',
-                )}
-              >
-                {l.label}
-              </a>
-            ))}
+            {NAV_LINKS.map((l) => {
+              const current = isCurrent(l.to, pathname);
+              return (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  aria-current={current ? 'page' : undefined}
+                  className={clsx(
+                    'relative text-[13px] tracking-wide transition-colors after:absolute after:-bottom-1.5 after:left-0 after:h-px after:bg-current after:transition-all after:duration-500 hover:after:w-full',
+                    current ? 'after:w-full' : 'after:w-0',
+                    light ? (current ? 'text-ivory' : 'text-ivory/85 hover:text-ivory') : current ? 'text-ink' : 'text-ink-500 hover:text-ink',
+                  )}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
           </nav>
           <div className="flex items-center gap-3">
-            <a href="#booking" className={clsx('hidden sm:inline-flex', light ? 'btn-ghost-light !py-2.5' : 'btn-dark !py-2.5')}>
+            <Link to={bookingHref} className={clsx('hidden sm:inline-flex', light ? 'btn-ghost-light !py-2.5' : 'btn-dark !py-2.5')}>
               ჩაწერა
-            </a>
+            </Link>
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
@@ -99,10 +118,11 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
             transition={{ duration: 0.7, ease: EASE }}
           >
             <nav className="flex flex-1 flex-col gap-1" aria-label="მობილური ნავიგაცია">
-              {[...LINKS, { href: '#booking', label: 'ჩაწერა' }].map((l, i) => (
-                <motion.a
-                  key={l.href}
-                  href={l.href}
+              {[...NAV_LINKS, { to: bookingHref, label: 'ჩაწერა' }].map((l, i) => (
+                <MotionLink
+                  key={l.to}
+                  to={l.to}
+                  aria-current={isCurrent(l.to, pathname) ? 'page' : undefined}
                   onClick={() => setOpen(false)}
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -111,7 +131,7 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
                 >
                   <span className="font-display text-sm italic text-gold">0{i + 1}</span>
                   {l.label}
-                </motion.a>
+                </MotionLink>
               ))}
             </nav>
             <div className="flex items-center gap-3 pt-6 text-ink-500">
