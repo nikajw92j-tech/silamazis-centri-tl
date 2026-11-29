@@ -57,6 +57,8 @@ npm run dev                 # http://localhost:5173  ·  admin: http://localhost
 
 ### Deploy
 
+The repository is `github.com/nikajw92j-tech/silamazis-centri-tl` (private) and is connected to the Vercel project `silamazis-centri-tl`: every push to `main` deploys to production automatically, and other branches get preview URLs. Database migrations are not run by Vercel — apply new files in `supabase/migrations/` to Supabase yourself.
+
 `npm run build` produces a static `dist/` folder. You can host it on Vercel, Netlify, Cloudflare Pages or similar.
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables in the hosting dashboard.
 SPA routing for `/admin` is already configured (`vercel.json`, `public/_redirects`).
