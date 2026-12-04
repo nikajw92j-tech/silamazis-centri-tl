@@ -7,6 +7,8 @@ export interface Category {
   description: string | null;
   sort_order: number;
   is_active: boolean;
+  name_en?: string | null;
+  description_en?: string | null;
 }
 
 export interface Service {
@@ -22,6 +24,8 @@ export interface Service {
   sort_order: number;
   created_at: string;
   updated_at: string;
+  name_en?: string | null;
+  description_en?: string | null;
 }
 
 export type PriceType = 'fixed' | 'range' | 'from';
@@ -43,6 +47,7 @@ export interface Price {
   is_public: boolean;
   is_demo: boolean;
   sort_order: number;
+  label_en?: string | null;
 }
 
 export interface Branch {
@@ -56,6 +61,8 @@ export interface Branch {
   whatsapp: string | null;
   is_active: boolean;
   sort_order: number;
+  name_en?: string | null;
+  address_en?: string | null;
 }
 
 export interface GalleryItem {
@@ -69,6 +76,8 @@ export interface GalleryItem {
   is_visible: boolean;
   sort_order: number;
   created_at: string;
+  title_en?: string | null;
+  description_en?: string | null;
 }
 
 export interface Appointment {
@@ -130,4 +139,11 @@ export interface Settings {
   show_demo_notice: boolean;
   demo_notice_text: string | null;
   updated_at: string;
+  business_name_en?: string | null;
+  hero_title_en?: string | null;
+  hero_subtitle_en?: string | null;
+  about_title_en?: string | null;
+  about_text_en?: string | null;
+  opening_hours_en?: string | null;
+  contact_note_en?: string | null;
 }

@@ -1,13 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
 import { motion, type Variants } from 'framer-motion';
 import clsx from 'clsx';
+import { getLang } from '../../i18n/lang';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Browser tab title of an inner page: "გალერეა — სილამაზის ცენტრი T&L". */
 export function usePageTitle(title: string | null | undefined, businessName?: string | null) {
   useEffect(() => {
-    if (title) document.title = `${title} — ${businessName || 'სილამაზის ცენტრი T&L'}`;
+    if (title) document.title = `${title} — ${businessName || (getLang() === 'en' ? 'T&L Beauty Center' : 'სილამაზის ცენტრი T&L')}`;
   }, [title, businessName]);
 }
 

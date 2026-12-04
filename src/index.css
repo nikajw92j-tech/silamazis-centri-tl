@@ -12,6 +12,14 @@
     @apply bg-ivory text-ink font-sans;
     font-feature-settings: 'kern';
   }
+  /* English: headings in Cormorant Garamond (the Latin serif of the logo), Georgian as fallback. */
+  html[lang='en'] .font-serif {
+    font-family: 'Cormorant Garamond', 'Noto Serif Georgian', Georgia, serif;
+    letter-spacing: 0;
+  }
+  html[lang='en'] .heading-xl {
+    line-height: 1.06;
+  }
   ::selection {
     background: #e9dcc5;
     color: #141210;

@@ -12,15 +12,17 @@ import { BookingModal } from './BookingModal';
 import { priceTag } from './BookingPanel';
 import { useHideActionBar } from './SiteLayout';
 import { EASE, Reveal, usePageTitle } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 /** "25 ₾" · "30–35 ₾" · "70 ₾-დან" — number in the display face, suffix smaller. */
 export function PriceTag({ price, className, muted }: { price: Price; className?: string; muted?: boolean }) {
   const discounted = price.price_type === 'fixed' && price.discount_enabled && price.promo_price !== null;
-  const { amount, suffix } = priceParts(price, discounted ? (price.promo_price as number) : price.price);
+  const { prefix, amount, suffix } = priceParts(price, discounted ? (price.promo_price as number) : price.price);
   return (
     <span className={clsx('flex shrink-0 items-baseline gap-2 whitespace-nowrap', className)}>
       {discounted && <s className="text-sm text-ink-300">{priceParts(price).amount} ₾</s>}
       <span className={clsx('font-display text-[22px] leading-none tabular-nums', discounted ? 'text-gold-dark' : muted ? 'text-ink-500' : 'text-ink')}>
+        {prefix && <span className="font-sans text-[13px] text-ink-400">{prefix}</span>}
         {amount}
         <span className="font-sans text-[15px] text-ink-400">{suffix}</span>
       </span>
@@ -37,6 +39,7 @@ export function PriceTag({ price, className, muted }: { price: Price; className?
  * this same page, for all of them.
  */
 export default function ServicePage() {
+  const { t } = useLang();
   const { slug } = useParams();
   const { hash } = useLocation();
   const { settings, prices, gallery } = useSiteData();
@@ -81,11 +84,11 @@ export default function ServicePage() {
     <>
       <PageHero
         key={category.id}
-        eyebrow="მომსახურებები"
+        eyebrow={t('მომსახურებები', 'Services')}
         title={category.name}
         text={category.description}
         image={categoryImage(category, list, gallery)}
-        back={{ to: '/#services', label: 'ყველა მომსახურება' }}
+        back={{ to: '/#services', label: t('ყველა მომსახურება', 'All services') }}
       />
 
       <section className="relative bg-ivory-200/60 pb-24 pt-10 sm:pb-32 sm:pt-14 lg:pb-40">
@@ -93,7 +96,7 @@ export default function ServicePage() {
           {shown.length > 1 && (
             <div className="sticky top-[68px] z-20 -mx-5 bg-ivory-200/85 py-3 backdrop-blur-xl sm:mx-0 sm:rounded-full sm:px-2">
               <LayoutGroup id="service-nav">
-                <nav ref={navRef} className="scrollbar-none overflow-x-auto px-5 sm:px-1" aria-label="მომსახურებების კატეგორიები">
+                <nav ref={navRef} className="scrollbar-none overflow-x-auto px-5 sm:px-1" aria-label={t('მომსახურებების კატეგორიები', 'Service categories')}>
                   <div className="mx-auto flex w-max gap-0.5">
                     {shown.map((c) => {
                       const active = c.id === category.id;
@@ -125,12 +128,15 @@ export default function ServicePage() {
             <Reveal className="lg:col-span-4">
               <div className="border-t border-ink pt-6 lg:sticky lg:top-[150px]">
                 <span className="font-display text-lg italic text-gold">{String(index + 1).padStart(2, '0')}</span>
-                <h2 className="mt-2 font-serif text-[28px] font-light leading-snug sm:text-[32px]">ფასები</h2>
+                <h2 className="mt-2 font-serif text-[28px] font-light leading-snug sm:text-[32px]">{t('ფასები', 'Prices')}</h2>
                 <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-500">
-                  ფასები მითითებულია ლარში (₾). დიაპაზონის შემთხვევაში საბოლოო ღირებულება დამოკიდებულია თმის სიგრძეზე, მასალასა და პროცედურის სირთულეზე.
+                  {t(
+                    'ფასები მითითებულია ლარში (₾). დიაპაზონის შემთხვევაში საბოლოო ღირებულება დამოკიდებულია თმის სიგრძეზე, მასალასა და პროცედურის სირთულეზე.',
+                    'Prices are in Georgian lari (₾). Where a range is shown, the final price depends on hair length, materials and how complex the treatment is.',
+                  )}
                 </p>
-                <p className="mt-4 text-xs tracking-wide text-ink-400">{list.length} მომსახურება</p>
-                <p className={clsx('mt-2 text-xs transition-colors duration-500', nudge ? 'font-medium text-gold-dark' : 'text-ink-400')}>ჩასაწერად აირჩიეთ მომსახურება სიიდან.</p>
+                <p className="mt-4 text-xs tracking-wide text-ink-400">{t(`${list.length} მომსახურება`, `${list.length} ${list.length === 1 ? 'service' : 'services'}`)}</p>
+                <p className={clsx('mt-2 text-xs transition-colors duration-500', nudge ? 'font-medium text-gold-dark' : 'text-ink-400')}>{t('ჩასაწერად აირჩიეთ მომსახურება სიიდან.', 'To book, choose a service from the list.')}</p>
               </div>
             </Reveal>
 
@@ -148,7 +154,7 @@ export default function ServicePage() {
                     {service.description && <span className="mt-1.5 block max-w-md text-[13px] leading-relaxed text-ink-400">{service.description}</span>}
                     {service.duration_minutes && (
                       <span className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-400">
-                        <Clock size={13} /> ~{service.duration_minutes} წთ
+                        <Clock size={13} /> ~{service.duration_minutes} {t('წთ', 'min')}
                       </span>
                     )}
                   </>
@@ -202,7 +208,7 @@ export default function ServicePage() {
                           <span className={clsx('text-[15px] leading-snug transition-colors duration-300 group-hover:text-gold-dark', on ? 'text-gold-dark' : 'text-ink')}>
                             {service.name}
                             {p.label && <span className="text-ink-400"> · {p.label}</span>}
-                            {discounted && <span className="ml-2 rounded-full bg-gold/10 px-2 py-0.5 align-middle text-[10px] font-medium text-gold-dark">აქცია</span>}
+                            {discounted && <span className="ml-2 rounded-full bg-gold/10 px-2 py-0.5 align-middle text-[10px] font-medium text-gold-dark">{t('აქცია', 'Offer')}</span>}
                           </span>
                           <span className="mb-1 min-w-[1.5rem] flex-1 border-b border-dotted border-ink/20 transition-colors duration-300 group-hover:border-gold/60" aria-hidden="true" />
                           <PriceTag price={p} />
@@ -227,7 +233,7 @@ export default function ServicePage() {
                 listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
             >
-              ჯავშნის მოთხოვნა
+              {t('ჯავშნის მოთხოვნა', 'Request a booking')}
             </button>
           </Reveal>
         </div>
@@ -248,7 +254,7 @@ export default function ServicePage() {
             <button
               type="button"
               onClick={() => setBookingOpen(true)}
-              aria-label={`დაჯავშნა — ${picked.map((i) => i.title).join(', ')}`}
+              aria-label={`${t('დაჯავშნა', 'Book')} — ${picked.map((i) => i.title).join(', ')}`}
               className="mx-auto flex w-full max-w-xl items-center gap-4 rounded-full bg-ink py-2 pl-6 pr-2 text-left text-ivory shadow-lift ring-1 ring-ivory/10 transition-transform duration-300 hover:-translate-y-0.5"
             >
               <span className="min-w-0 flex-1">
@@ -262,12 +268,12 @@ export default function ServicePage() {
                   </>
                 ) : (
                   <>
-                    <span className="block truncate text-[13px] leading-snug sm:text-sm">არჩეულია {picked.length} მომსახურება</span>
+                    <span className="block truncate text-[13px] leading-snug sm:text-sm">{t(`არჩეულია ${picked.length} მომსახურება`, `${picked.length} services selected`)}</span>
                     <span className="block truncate text-[11px] text-ivory/55">{picked.map((i) => i.title).join(', ')}</span>
                   </>
                 )}
               </span>
-              <span className="shrink-0 rounded-full bg-ivory px-5 py-3 text-[13px] font-medium text-ink">დაჯავშნა</span>
+              <span className="shrink-0 rounded-full bg-ivory px-5 py-3 text-[13px] font-medium text-ink">{t('დაჯავშნა', 'Book')}</span>
             </button>
           </motion.div>
         )}

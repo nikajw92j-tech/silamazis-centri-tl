@@ -4,6 +4,7 @@ import { Hero } from './Hero';
 import { About } from './About';
 import { Services } from './Services';
 import { WhyUs } from './WhyUs';
+import { useLang } from '../../i18n/lang';
 
 /**
  * The home page. Prices, the gallery, contact details and booking have pages of
@@ -12,10 +13,12 @@ import { WhyUs } from './WhyUs';
 export default function HomePage() {
   const { settings, categories, services, gallery } = useSiteData();
   const { cats, svcs } = useCatalog();
+  const { t, pick, lang } = useLang();
 
   useEffect(() => {
-    if (settings?.business_name) document.title = `${settings.business_name} — თბილისი, ${settings.founded_year} წლიდან`;
-  }, [settings]);
+    const name = pick(settings, 'business_name');
+    if (name) document.title = t(`${name} — თბილისი, ${settings?.founded_year} წლიდან`, `${name} — Tbilisi, since ${settings?.founded_year}`);
+  }, [settings, lang, pick, t]);
 
   const whyImage = gallery.find((g) => g.image_url.includes('butterfly'))?.image_url ?? gallery[gallery.length - 1]?.image_url ?? '/images/nails-butterfly.jpg';
 

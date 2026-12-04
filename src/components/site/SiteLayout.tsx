@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useSiteData } from '../../hooks/useSiteData';
 import { BookingCartProvider } from '../../hooks/useBookingCart';
 import { PageLoader } from '../ui/Spinner';
+import { useLang } from '../../i18n/lang';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { MobileActionBar } from './MobileActionBar';
@@ -24,6 +25,7 @@ export function useHideActionBar(hidden: boolean) {
  */
 export default function SiteLayout() {
   const { settings, branches, loading, error, reload } = useSiteData();
+  const { lang, t } = useLang();
   const [barHidden, setBarHidden] = useState(false);
 
   if (loading) return <PageLoader />;
@@ -33,7 +35,7 @@ export default function SiteLayout() {
         <span className="font-display text-4xl italic">T&amp;L</span>
         <p className="text-ink-500">{error}</p>
         <button type="button" className="btn-dark" onClick={() => reload()}>
-          თავიდან ცდა
+          {t('თავიდან ცდა', 'Try again')}
         </button>
       </div>
     );
@@ -45,7 +47,10 @@ export default function SiteLayout() {
         <Navbar settings={settings} branches={branches} />
         <main>
           <ActionBarCtx.Provider value={setBarHidden}>
-            <Outlet />
+            {/* Re-rendered under the language-switch fade, so every text and price follows the new language. */}
+            <div key={lang}>
+              <Outlet />
+            </div>
           </ActionBarCtx.Provider>
         </main>
         <Footer settings={settings} branches={branches} />

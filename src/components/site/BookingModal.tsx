@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { useBookingCart } from '../../hooks/useBookingCart';
 import { BookingPanel, GreenCheck, priceTag } from './BookingPanel';
 import { EASE } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -15,6 +16,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * focus stays inside it.
  */
 export function BookingModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useLang();
   const cart = useBookingCart();
   const { items, clear: clearCart } = cart;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -104,7 +106,7 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
             <header className="border-b border-ink/[0.07] px-6 pb-5 pt-6 sm:px-10 sm:pb-6 sm:pt-8">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <span className="eyebrow">ჯავშანი</span>
+                  <span className="eyebrow">{t('ჯავშანი', 'Booking')}</span>
                   <h2 id="booking-modal-title" className="mt-3 font-serif text-[22px] font-light leading-snug text-ink sm:text-[26px]">
                     {one ? (
                       <>
@@ -112,7 +114,7 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
                         {one.optionLabel && <span className="text-ink-400"> · {one.optionLabel}</span>}
                       </>
                     ) : (
-                      `არჩეულია ${items.length} მომსახურება`
+                      t(`არჩეულია ${items.length} მომსახურება`, `${items.length} services selected`)
                     )}
                   </h2>
                   {one && (
@@ -125,14 +127,14 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
                 <button
                   type="button"
                   onClick={close}
-                  aria-label="დახურვა"
+                  aria-label={t('დახურვა', 'Close')}
                   className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink/5 hover:text-ink"
                 >
                   <X size={22} strokeWidth={1.5} />
                 </button>
               </div>
               {!one && (
-                <ul className="mt-4 max-h-48 space-y-2 overflow-y-auto overscroll-contain pr-1" aria-label="არჩეული მომსახურებები">
+                <ul className="mt-4 max-h-48 space-y-2 overflow-y-auto overscroll-contain pr-1" aria-label={t('არჩეული მომსახურებები', 'Selected services')}>
                   {items.map((i) => (
                     <li key={i.key} className="flex items-center gap-3 rounded-xl bg-ivory-200/60 py-2 pl-3 pr-1.5">
                       <GreenCheck className="h-5 w-5" size={11} />
@@ -146,7 +148,7 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
                       <button
                         type="button"
                         onClick={() => cart.remove(i)}
-                        aria-label={`წაშლა: ${i.title}`}
+                        aria-label={t(`წაშლა: ${i.title}`, `Remove: ${i.title}`)}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-ink/5 hover:text-ink"
                       >
                         <X size={15} />

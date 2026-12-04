@@ -68,6 +68,9 @@ export default function BranchesAdmin() {
     ]);
   };
 
+  // English name / address (migration 0013) — only once the database has those columns.
+  const hasEnglish = items.some((x) => !x.isNew && 'name_en' in x);
+
   const save = async (d: Draft) => {
     const problem = validate(d);
     if (problem) return toast.error(problem);
@@ -81,6 +84,7 @@ export default function BranchesAdmin() {
       whatsapp: d.whatsapp?.trim() || null,
       is_active: d.is_active,
       sort_order: d.sort_order,
+      ...(hasEnglish ? { name_en: d.name_en?.trim() || null, address_en: d.address_en?.trim() || null } : {}),
     };
     const { error } = d.isNew ? await supabase.from('branches').insert(row) : await supabase.from('branches').update(row).eq('id', d.id);
     setSaving(null);
@@ -162,6 +166,18 @@ export default function BranchesAdmin() {
                       <input id={`b-addr-${d.id}`} className="a-input pl-10" maxLength={300} value={d.address ?? ''} onChange={(e) => set(d.id, { address: e.target.value })} placeholder="თბილისი, ქუჩა, ნომერი" />
                     </div>
                   </div>
+                  {hasEnglish && (
+                    <div className="grid gap-3 rounded-xl border border-dashed border-ink/10 p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="a-label" htmlFor={`b-name-en-${d.id}`}>სახელი ინგლისურად</label>
+                        <input id={`b-name-en-${d.id}`} className="a-input" lang="en" maxLength={120} value={d.name_en ?? ''} placeholder="T&L — … branch" onChange={(e) => set(d.id, { name_en: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="a-label" htmlFor={`b-addr-en-${d.id}`}>მისამართი ინგლისურად</label>
+                        <input id={`b-addr-en-${d.id}`} className="a-input" lang="en" maxLength={300} value={d.address_en ?? ''} placeholder="Street, number, Tbilisi" onChange={(e) => set(d.id, { address_en: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
 
                   <fieldset>
                     <legend className="a-label">ტელეფონის ნომრები</legend>

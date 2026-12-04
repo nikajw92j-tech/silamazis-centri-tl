@@ -14,6 +14,7 @@ interface Row {
   id: string; // real uuid or "new-…"
   service_id: string;
   label: string;
+  label_en: string;
   price_type: PriceType;
   price: string;
   price_max: string;
@@ -31,6 +32,7 @@ const toRow = (p: Price): Row => ({
   id: p.id,
   service_id: p.service_id,
   label: p.label ?? '',
+  label_en: p.label_en ?? '',
   price_type: p.price_type ?? 'fixed',
   price: String(Number(p.price)),
   price_max: p.price_max == null ? '' : String(Number(p.price_max)),
@@ -70,6 +72,8 @@ export default function PricingAdmin() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [original, setOriginal] = useState<Record<string, Row>>({});
   const [rows, setRows] = useState<Record<string, Row>>({});
+  // English labels (migration 0013) — only once the database has that column.
+  const [hasEnglish, setHasEnglish] = useState(false);
   const [removed, setRemoved] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -87,6 +91,7 @@ export default function PricingAdmin() {
     const map = Object.fromEntries(((p.data ?? []) as Price[]).map((x) => [x.id, toRow(x)]));
     setServices((s.data ?? []) as Service[]);
     setCategories((c.data ?? []) as Category[]);
+    setHasEnglish(((p.data ?? []) as Price[]).some((x) => 'label_en' in x));
     setOriginal(map);
     setRows(map);
     setRemoved([]);
@@ -125,7 +130,7 @@ export default function PricingAdmin() {
     const order = Math.max(0, ...Object.values(rows).filter((r) => r.service_id === serviceId).map((r) => r.sort_order)) + 1;
     setRows((r) => ({
       ...r,
-      [id]: { id, service_id: serviceId, label: '', price_type: 'fixed', price: '', price_max: '', promo_price: '', discount_enabled: false, currency: 'GEL', is_public: true, is_demo: false, needs_review: false, review_note: '', sort_order: order },
+      [id]: { id, service_id: serviceId, label: '', label_en: '', price_type: 'fixed', price: '', price_max: '', promo_price: '', discount_enabled: false, currency: 'GEL', is_public: true, is_demo: false, needs_review: false, review_note: '', sort_order: order },
     }));
   };
 
@@ -148,6 +153,7 @@ export default function PricingAdmin() {
       const payload = (r: Row) => ({
         service_id: r.service_id,
         label: r.label.trim() || null,
+        ...(hasEnglish ? { label_en: r.label_en.trim() || null } : {}),
         price_type: r.price_type,
         price: Number(r.price),
         price_max: r.price_type === 'range' ? Number(r.price_max) : null,
@@ -328,6 +334,9 @@ export default function PricingAdmin() {
                             <div className="col-span-2 sm:col-span-3">
                               <label className="a-label">ვარიანტი (არასავალდ.)</label>
                               <input className="a-input !py-2" placeholder="მაგ. გრძელი თმა" value={r.label} maxLength={80} onChange={(e) => update(r.id, { label: e.target.value })} />
+                              {hasEnglish && r.label.trim() !== '' && (
+                                <input className="a-input mt-1.5 !py-1.5 text-xs" lang="en" placeholder="English, e.g. long hair" aria-label="ვარიანტი ინგლისურად" value={r.label_en} maxLength={80} onChange={(e) => update(r.id, { label_en: e.target.value })} />
+                              )}
                             </div>
                             <div className="col-span-2 sm:col-span-2">
                               <label className="a-label">ფასის ტიპი</label>

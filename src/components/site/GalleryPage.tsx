@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { useSiteData } from '../../hooks/useSiteData';
 import { PageHero } from './PageHero';
 import { EASE, Reveal, usePageTitle } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 /** 2 columns on phones, 3 on tablets, 4 on wide screens. */
 function useColumns() {
@@ -27,8 +28,9 @@ function useColumns() {
  * original resolution, with keyboard, arrow and swipe navigation.
  */
 export default function GalleryPage() {
+  const { t } = useLang();
   const { settings, gallery: items, categories } = useSiteData();
-  usePageTitle('გალერეა', settings?.business_name);
+  usePageTitle(t('გალერეა', 'Gallery'), settings?.business_name);
 
   const [filter, setFilter] = useState<string>('all');
   const [index, setIndex] = useState<number | null>(null);
@@ -77,14 +79,14 @@ export default function GalleryPage() {
 
   return (
     <>
-      <PageHero eyebrow="გალერეა" title="ჩვენი ნამუშევრები" text="ყოველი დეტალი — სიზუსტით, გემოვნებით და სიყვარულით შექმნილი." />
+      <PageHero eyebrow={t('გალერეა', 'Gallery')} title={t('ჩვენი ნამუშევრები', 'Our work')} text={t('ყოველი დეტალი — სიზუსტით, გემოვნებით და სიყვარულით შექმნილი.', 'Every detail — created with precision, taste and love.')} />
 
       <section id="gallery" className="py-16 sm:py-20 lg:py-28">
         <div className="container-luxe">
           {usedCats.length > 1 && (
             <Reveal>
-              <div className="flex flex-wrap gap-x-6 gap-y-2" role="group" aria-label="ფოტოების ფილტრი">
-                {[{ id: 'all', name: 'ყველა' }, ...usedCats].map((c) => (
+              <div className="flex flex-wrap gap-x-6 gap-y-2" role="group" aria-label={t('ფოტოების ფილტრი', 'Photo filter')}>
+                {[{ id: 'all', name: t('ყველა', 'All') }, ...usedCats].map((c) => (
                   <button
                     key={c.id}
                     type="button"
@@ -103,7 +105,7 @@ export default function GalleryPage() {
           )}
 
           {items.length === 0 ? (
-            <p className="mt-14 text-center text-ink-400">ფოტოები მალე დაემატება.</p>
+            <p className="mt-14 text-center text-ink-400">{t('ფოტოები მალე დაემატება.', 'Photos coming soon.')}</p>
           ) : (
             <div className={clsx('flex gap-3 sm:gap-5', usedCats.length > 1 && 'mt-10 sm:mt-14')}>
               {Array.from({ length: cols }, (_, c) => (
@@ -123,11 +125,11 @@ export default function GalleryPage() {
                           transition={{ duration: 0.8, delay: (i % cols) * 0.08, ease: EASE }}
                           className="group relative block w-full overflow-hidden bg-champagne-100 text-left"
                           style={{ aspectRatio: ratios[item.id] ?? 1 }}
-                          aria-label={`გახსნა: ${item.title ?? 'ფოტო'}`}
+                          aria-label={t(`გახსნა: ${item.title ?? 'ფოტო'}`, `Open: ${item.title ?? 'photo'}`)}
                         >
                           <img
                             src={item.image_url}
-                            alt={item.title ?? item.description ?? 'T&L-ის ნამუშევარი'}
+                            alt={item.title ?? item.description ?? t('T&L-ის ნამუშევარი', 'Work by T&L')}
                             loading="lazy"
                             decoding="async"
                             onLoad={measure(item.id)}
@@ -150,7 +152,7 @@ export default function GalleryPage() {
           {settings?.instagram_url && (
             <Reveal className="mt-14 text-center">
               <a href={settings.instagram_url} target="_blank" rel="noreferrer" className="btn-outline">
-                მეტი ნამუშევარი Instagram-ზე
+                {t('მეტი ნამუშევარი Instagram-ზე', 'More of our work on Instagram')}
               </a>
             </Reveal>
           )}
@@ -177,14 +179,14 @@ export default function GalleryPage() {
               }}
               role="dialog"
               aria-modal="true"
-              aria-label={current.title ?? 'გალერეა'}
+              aria-label={current.title ?? t('გალერეა', 'Gallery')}
             >
               <button
                 ref={closeRef}
                 type="button"
                 onClick={close}
                 className="absolute right-4 top-4 z-10 flex h-12 w-12 items-center justify-center rounded-full text-ivory/70 hover:text-ivory"
-                aria-label="დახურვა"
+                aria-label={t('დახურვა', 'Close')}
               >
                 <X size={24} strokeWidth={1.25} />
               </button>
@@ -197,7 +199,7 @@ export default function GalleryPage() {
                       step(-1);
                     }}
                     className="absolute left-2 z-10 flex h-12 w-12 items-center justify-center rounded-full text-ivory/70 hover:text-ivory sm:left-6"
-                    aria-label="წინა"
+                    aria-label={t('წინა', 'Previous')}
                   >
                     <ChevronLeft size={30} strokeWidth={1} />
                   </button>
@@ -208,7 +210,7 @@ export default function GalleryPage() {
                       step(1);
                     }}
                     className="absolute right-2 z-10 flex h-12 w-12 items-center justify-center rounded-full text-ivory/70 hover:text-ivory sm:right-6"
-                    aria-label="შემდეგი"
+                    aria-label={t('შემდეგი', 'Next')}
                   >
                     <ChevronRight size={30} strokeWidth={1} />
                   </button>

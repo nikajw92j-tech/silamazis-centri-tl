@@ -4,6 +4,7 @@ import { ArrowUpRight, Clock } from 'lucide-react';
 import type { Category, GalleryItem, Service } from '../../lib/types';
 import { categoryImage, categoryPath, serviceAnchor } from '../../hooks/useSiteData';
 import { EASE, fadeUp, Reveal, SectionHeading, stagger } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 interface Props {
   categories: Category[];
@@ -18,6 +19,7 @@ const MotionLink = motion.create(Link);
  * its service page (/services/:slug), which lists the services with prices.
  */
 export function Services({ categories, services, gallery }: Props) {
+  const { t } = useLang();
   const cards = categories
     .map((c) => {
       const list = services.filter((s) => s.category_id === c.id);
@@ -36,9 +38,9 @@ export function Services({ categories, services, gallery }: Props) {
       <div className="container-luxe relative">
         <SectionHeading
           dark
-          eyebrow="მომსახურებები"
-          title="ყველაფერი თქვენი სილამაზისთვის — ერთ სივრცეში"
-          text="თითოეულ პროცედურას ინდივიდუალურად ვგეგმავთ — თქვენი სტილის, საჭიროებისა და განწყობის მიხედვით."
+          eyebrow={t('მომსახურებები', 'Services')}
+          title={t('ყველაფერი თქვენი სილამაზისთვის — ერთ სივრცეში', 'Everything for your beauty — in one place')}
+          text={t('თითოეულ პროცედურას ინდივიდუალურად ვგეგმავთ — თქვენი სტილის, საჭიროებისა და განწყობის მიხედვით.', 'We plan every treatment individually — around your style, your needs and your mood.')}
         />
 
         <motion.div
@@ -83,22 +85,22 @@ export function Services({ categories, services, gallery }: Props) {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-6 text-xs text-ivory/50 transition-colors duration-500 group-hover:text-ivory/80">დეტალები და ფასები</p>
+                <p className="mt-6 text-xs text-ivory/50 transition-colors duration-500 group-hover:text-ivory/80">{t('დეტალები და ფასები', 'Details and prices')}</p>
               </div>
             </MotionLink>
           ))}
         </motion.div>
         {cards.length > 1 && (
           <p className="mt-4 flex items-center justify-center gap-2 text-[11px] tracking-wide text-ivory/40 sm:hidden" aria-hidden="true">
-            <span className="h-px w-6 bg-ivory/20" /> გადაფურცლეთ <span className="h-px w-6 bg-ivory/20" />
+            <span className="h-px w-6 bg-ivory/20" /> {t('გადაფურცლეთ', 'Swipe')} <span className="h-px w-6 bg-ivory/20" />
           </p>
         )}
 
         {featured.length > 0 && (
           <div className="mt-24 lg:mt-32">
             <Reveal>
-              <span className="eyebrow !text-champagne-300">რჩეული</span>
-              <h3 className="heading-xl mt-4 text-[28px] sm:text-[36px]">ჩვენი სტუმრების ფავორიტები</h3>
+              <span className="eyebrow !text-champagne-300">{t('რჩეული', 'Featured')}</span>
+              <h3 className="heading-xl mt-4 text-[28px] sm:text-[36px]">{t('ჩვენი სტუმრების ფავორიტები', 'Our guests’ favorites')}</h3>
             </Reveal>
             <div className="scrollbar-none -mx-5 mt-10 flex snap-x snap-mandatory scroll-px-5 gap-5 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
               {featured.map(({ service: s, category }, i) => {
@@ -125,7 +127,7 @@ export function Services({ categories, services, gallery }: Props) {
                     {s.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ivory/55">{s.description}</p>}
                     {s.duration_minutes && (
                       <p className="mt-3 flex items-center gap-1.5 text-xs text-ivory/40">
-                        <Clock size={13} /> ~{s.duration_minutes} წთ
+                        <Clock size={13} /> ~{s.duration_minutes} {t('წთ', 'min')}
                       </p>
                     )}
                   </MotionLink>

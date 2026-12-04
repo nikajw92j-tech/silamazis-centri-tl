@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Category, Price, Service } from '../lib/types';
 import { useCatalog, useSiteData } from './useSiteData';
+import { useLang } from '../i18n/lang';
 
 /** One chosen service option. A service without prices is chosen with optionId = null. */
 export interface CartItem {
@@ -58,6 +59,7 @@ const Ctx = createContext<Cart | null>(null);
 export function BookingCartProvider({ children }: { children: ReactNode }) {
   const { prices, loading } = useSiteData();
   const { cats, svcs } = useCatalog();
+  const { t } = useLang();
   const [raw, setRaw] = useState<CartItem[]>(load);
 
   useEffect(() => {
@@ -76,7 +78,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       const options = prices.filter((p) => p.service_id === service.id);
       const option = i.optionId ? (options.find((p) => p.id === i.optionId) ?? null) : options.length === 1 ? options[0] : null;
       if (i.optionId && !option) continue;
-      const optionLabel = option ? (option.label ?? (options.length > 1 ? 'ძირითადი' : null)) : null;
+      const optionLabel = option ? (option.label ?? (options.length > 1 ? t('ძირითადი', 'Standard') : null)) : null;
       out.push({
         ...i,
         key: itemKey(i),
@@ -88,7 +90,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       });
     }
     return out;
-  }, [raw, prices, cats, svcs]);
+  }, [raw, prices, cats, svcs, t]);
 
   // Forget choices whose service or price option has since been removed or hidden.
   useEffect(() => {

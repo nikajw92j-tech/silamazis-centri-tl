@@ -1,16 +1,18 @@
 import { motion } from 'framer-motion';
 import { Award, CalendarCheck, Gem, HeartHandshake, ShieldCheck, Sparkles } from 'lucide-react';
 import { fadeUp, Reveal, SectionHeading, stagger } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 export function WhyUs({ since, image }: { since: number; image: string }) {
+  const { t } = useLang();
   const years = new Date().getFullYear() - since;
   const reasons = [
-    { icon: Award, title: `${years}+ წლის გამოცდილება`, text: `${since} წლიდან ვზრუნავთ ჩვენი სტუმრების სილამაზეზე და ვინარჩუნებთ მათ ნდობას.` },
-    { icon: Sparkles, title: 'პროფესიონალი ოსტატები', text: 'გამოცდილი სპეციალისტები, რომლებიც მუდმივად ეცნობიან თანამედროვე ტექნიკებსა და ტენდენციებს.' },
-    { icon: Gem, title: 'ხარისხიანი საშუალებები', text: 'ვმუშაობთ პროფესიონალური, სანდო ბრენდების პროდუქციით.' },
-    { icon: ShieldCheck, title: 'ჰიგიენა და უსაფრთხოება', text: 'ხელსაწყოების სტერილიზაცია და სისუფთავე — ყოველი ვიზიტისას, გამონაკლისის გარეშე.' },
-    { icon: HeartHandshake, title: 'ინდივიდუალური მიდგომა', text: 'ვუსმენთ თქვენს სურვილებს და ვარჩევთ იმას, რაც ნამდვილად გიხდებათ.' },
-    { icon: CalendarCheck, title: 'მარტივი ჩაწერა', text: 'გამოგვიგზავნეთ მოთხოვნა ონლაინ — დაგიკავშირდებით და დაგიდასტურებთ დროს.' },
+    { icon: Award, title: t(`${years}+ წლის გამოცდილება`, `${years}+ years of experience`), text: t(`${since} წლიდან ვზრუნავთ ჩვენი სტუმრების სილამაზეზე და ვინარჩუნებთ მათ ნდობას.`, `Since ${since} we have been caring for our guests' beauty — and keeping their trust.`) },
+    { icon: Sparkles, title: t('პროფესიონალი ოსტატები', 'Professional specialists'), text: t('გამოცდილი სპეციალისტები, რომლებიც მუდმივად ეცნობიან თანამედროვე ტექნიკებსა და ტენდენციებს.', 'Experienced specialists who keep up with modern techniques and trends.') },
+    { icon: Gem, title: t('ხარისხიანი საშუალებები', 'Quality products'), text: t('ვმუშაობთ პროფესიონალური, სანდო ბრენდების პროდუქციით.', 'We work with products from professional, trusted brands.') },
+    { icon: ShieldCheck, title: t('ჰიგიენა და უსაფრთხოება', 'Hygiene and safety'), text: t('ხელსაწყოების სტერილიზაცია და სისუფთავე — ყოველი ვიზიტისას, გამონაკლისის გარეშე.', 'Sterilized tools and a spotless space — at every visit, without exception.') },
+    { icon: HeartHandshake, title: t('ინდივიდუალური მიდგომა', 'A personal approach'), text: t('ვუსმენთ თქვენს სურვილებს და ვარჩევთ იმას, რაც ნამდვილად გიხდებათ.', 'We listen to what you want and choose what truly suits you.') },
+    { icon: CalendarCheck, title: t('მარტივი ჩაწერა', 'Easy booking'), text: t('გამოგვიგზავნეთ მოთხოვნა ონლაინ — დაგიკავშირდებით და დაგიდასტურებთ დროს.', 'Send us a request online — we will contact you and confirm the time.') },
   ];
 
   return (
@@ -18,10 +20,10 @@ export function WhyUs({ since, image }: { since: number; image: string }) {
       <div className="container-luxe grid gap-16 lg:grid-cols-12 lg:gap-20">
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-32">
-            <SectionHeading eyebrow="რატომ T&L" title="ნდობა, რომელიც წლებით შენდება" />
+            <SectionHeading eyebrow={t('რატომ T&L', 'Why T&L')} title={t('ნდობა, რომელიც წლებით შენდება', 'Trust built over the years')} />
             <Reveal delay={0.15} className="mt-10 hidden lg:block">
               <div className="aspect-[4/3] overflow-hidden">
-                <img src={image} alt="ფრჩხილის ხელოვნება T&L-ში" loading="lazy" className="h-full w-full object-cover" />
+                <img src={image} alt={t('ფრჩხილის ხელოვნება T&L-ში', 'Nail art at T&L')} loading="lazy" className="h-full w-full object-cover" />
               </div>
             </Reveal>
           </div>

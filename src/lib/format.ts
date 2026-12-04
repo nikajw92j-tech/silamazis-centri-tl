@@ -1,4 +1,5 @@
 import type { AppointmentStatus, Price, PriceType } from './types';
+import { getLang } from '../i18n/lang';
 
 export const GEL = '₾';
 
@@ -19,17 +20,29 @@ export const PRICE_TYPE_LABEL: Record<PriceType, string> = {
   from: 'საწყისი (-დან)',
 };
 
-/** Parts of a price tag, so the UI can style the number and the suffix separately. */
-export function priceParts(p: Pick<Price, 'price' | 'price_type' | 'price_max'>, value: number = p.price): { amount: string; suffix: string } {
-  if (p.price_type === 'range' && p.price_max != null) return { amount: `${num(p.price)}–${num(p.price_max)}`, suffix: ` ${GEL}` };
-  if (p.price_type === 'from') return { amount: num(p.price), suffix: ` ${GEL}-დან` };
-  return { amount: num(value), suffix: ` ${GEL}` };
+/**
+ * Parts of a price tag, so the UI can style the number separately.
+ * Georgian: "70 ₾-დან" (suffix); English: "from 70 ₾" (prefix).
+ */
+export function priceParts(
+  p: Pick<Price, 'price' | 'price_type' | 'price_max'>,
+  value: number = p.price,
+): { prefix: string; amount: string; suffix: string } {
+  if (p.price_type === 'range' && p.price_max != null) return { prefix: '', amount: `${num(p.price)}–${num(p.price_max)}`, suffix: ` ${GEL}` };
+  if (p.price_type === 'from')
+    return getLang() === 'en' ? { prefix: 'from ', amount: num(p.price), suffix: ` ${GEL}` } : { prefix: '', amount: num(p.price), suffix: ` ${GEL}-დან` };
+  return { prefix: '', amount: num(value), suffix: ` ${GEL}` };
 }
 
-/** "25 ₾" · "30–35 ₾" · "70 ₾-დან" */
+/** "25 ₾" · "30–35 ₾" · "70 ₾-დან" (English: "from 70 ₾") */
 export function formatPriceTag(p: Pick<Price, 'price' | 'price_type' | 'price_max'>, value?: number): string {
-  const { amount, suffix } = priceParts(p, value);
-  return amount + suffix;
+  const { prefix, amount, suffix } = priceParts(p, value);
+  return prefix + amount + suffix;
+}
+
+/** "ფასი 5 ₾-დან" / "from 5 ₾" — the lowest price of a group. */
+export function formatFrom(value: number): string {
+  return getLang() === 'en' ? `from ${formatPrice(value)}` : `${formatPrice(value)}-დან`;
 }
 
 /** Normalises a stored phone number into a tel: link (Georgian numbers → +995). */
@@ -58,8 +71,13 @@ export function serviceLines(serviceName: string | null): string[] {
 
 const MONTHS = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'];
 const MONTHS_SHORT = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ'];
-/** ISO weekdays 1..7 → index 0..6 */
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** ISO weekdays 1..7 → index 0..6 (Georgian; the admin panel uses this list). */
 export const WEEKDAYS = ['ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი', 'კვირა'];
+const WEEKDAYS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** Weekday names in the current site language (ISO 1..7 → index 0..6). */
+export const weekdays = () => (getLang() === 'en' ? WEEKDAYS_EN : WEEKDAYS);
 
 /** Parses 'YYYY-MM-DD' as a local date (no timezone shift). */
 export function parseDate(d: string): Date {
@@ -74,7 +92,9 @@ export function toISODate(d: Date): string {
 
 export function formatDate(d: string | Date, short = false): string {
   const date = typeof d === 'string' ? (d.length === 10 ? parseDate(d) : new Date(d)) : d;
-  return `${date.getDate()} ${(short ? MONTHS_SHORT : MONTHS)[date.getMonth()]}${short ? '' : ` ${date.getFullYear()}`}`;
+  const en = getLang() === 'en';
+  const months = en ? (short ? MONTHS_SHORT_EN : MONTHS_EN) : short ? MONTHS_SHORT : MONTHS;
+  return `${date.getDate()} ${months[date.getMonth()]}${short ? '' : ` ${date.getFullYear()}`}`;
 }
 
 export function formatDateTime(d: string): string {
@@ -95,8 +115,42 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   completed: 'დასრულებული',
 };
 
-/** Turns a Supabase / Postgres error into a Georgian, user-facing message. */
+/** Server messages (raised in Georgian by the database functions) in English. */
+const SERVER_EN: [RegExp, string][] = [
+  [/მიუთითოთ სახელი/, 'Please enter your name (2–100 characters).'],
+  [/ტელეფონის ნომერი არასწორია/, 'The phone number is not valid.'],
+  [/შეტყობინება ძალიან გრძელია/, 'The message is too long (max. 1000 characters).'],
+  [/შეტყობინება უნდა იყოს/, 'The message must be 2–3000 characters long.'],
+  [/მომსახურება ხელმისაწვდომი არ არის/, 'The selected service is not available.'],
+  [/ფილიალი ხელმისაწვდომი არ არის/, 'The selected branch is not available.'],
+  [/მაქსიმუმ 20 მომსახურება/, 'A request can include at most 20 services.'],
+  [/აირჩიოთ მომავალი თარიღი/, 'Please choose a future date.'],
+  [/ჯავშნის მოთხოვნა ჯერ არ მიიღება/, 'Requests for this date are not accepted yet.'],
+  [/ცენტრი დახურულია/, 'The center is closed on this day.'],
+  [/სამუშაო საათებს გარეთაა/, 'The chosen time is outside opening hours.'],
+  [/დრო უკვე გავიდა/, 'The chosen time has already passed.'],
+  [/დრო უკვე დაკავებულია/, 'This time is already booked. Please choose another time.'],
+  [/რამდენიმე მოთხოვნა/, 'Several requests have already been sent from this number. We will contact you soon.'],
+  [/მიუთითეთ ტელეფონი ან ელ\. ფოსტა/, 'Please enter a phone number or an email address so we can reach you.'],
+  [/ელ\. ფოსტის მისამართი არასწორია/, 'The email address is not valid.'],
+  [/თემა ძალიან გრძელია/, 'The subject is too long.'],
+  [/შეტყობინებები უკვე მივიღეთ/, 'We have already received your messages. Please try again a little later.'],
+];
+
+/** Turns a Supabase / Postgres error into a user-facing message in the site language. */
 export function errorMessage(err: unknown): string {
+  if (getLang() === 'en') {
+    const e = err as { message?: string; code?: string } | null;
+    const msg = e?.message ?? '';
+    const hit = SERVER_EN.find(([re]) => re.test(msg));
+    if (hit) return hit[1];
+    if (/Failed to fetch|NetworkError/i.test(msg)) return 'Connection error. Check your internet connection and try again.';
+    return 'Something went wrong. Please try again.';
+  }
+  return errorMessageKa(err);
+}
+
+function errorMessageKa(err: unknown): string {
   const e = err as { message?: string; code?: string } | null;
   const msg = e?.message ?? '';
   if (e?.code === '23505' && msg.includes('appointments_one_confirmed_per_slot'))

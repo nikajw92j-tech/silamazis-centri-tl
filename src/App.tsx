@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { isSupabaseConfigured } from './lib/supabase';
 import { SiteDataProvider } from './hooks/useSiteData';
+import { LanguageProvider } from './i18n/lang';
 import { AuthProvider } from './hooks/useAuth';
 import SiteLayout from './components/site/SiteLayout';
 import HomePage from './components/site/HomePage';
@@ -41,9 +42,11 @@ export default function App() {
           {/* Public site: one data load shared by all pages. */}
           <Route
             element={
-              <SiteDataProvider>
-                <SiteLayout />
-              </SiteDataProvider>
+              <LanguageProvider>
+                <SiteDataProvider>
+                  <SiteLayout />
+                </SiteDataProvider>
+              </LanguageProvider>
             }
           >
             <Route path="/" element={<HomePage />} />

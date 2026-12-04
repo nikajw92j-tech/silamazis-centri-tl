@@ -67,6 +67,18 @@ export default function SettingsAdmin() {
         address: clean(s.address),
         opening_hours: clean(s.opening_hours),
         contact_note: clean(s.contact_note),
+        // English version (migration 0013) — only once the database has those columns.
+        ...('hero_title_en' in s
+          ? {
+              business_name_en: clean(s.business_name_en ?? null),
+              hero_title_en: clean(s.hero_title_en ?? null),
+              hero_subtitle_en: clean(s.hero_subtitle_en ?? null),
+              about_title_en: clean(s.about_title_en ?? null),
+              about_text_en: clean(s.about_text_en ?? null),
+              opening_hours_en: clean(s.opening_hours_en ?? null),
+              contact_note_en: clean(s.contact_note_en ?? null),
+            }
+          : {}),
         facebook_url: clean(s.facebook_url),
         instagram_url: clean(s.instagram_url),
         map_query: clean(s.map_query),
@@ -126,6 +138,23 @@ export default function SettingsAdmin() {
               <ImageUpload value={s.about_image_url} file={aboutFile} onFileChange={setAboutFile} aspect="aspect-[4/5] max-w-[220px]" />
             </Field>
           </Section>
+
+          {'hero_title_en' in s && (
+            <Section title="ინგლისური ვერსია (English)">
+              <p className="rounded-xl bg-ivory-50 p-3 text-xs leading-relaxed text-ink-500">
+                ეს ტექსტები ჩანს, როცა ვიზიტორი საიტზე ENG-ს აირჩევს. ცარიელი ველის ნაცვლად ქართული ტექსტი გამოჩნდება.
+              </p>
+              <Field label="ბიზნესის სახელი"><input className="a-input" lang="en" maxLength={120} value={s.business_name_en ?? ''} placeholder="T&L Beauty Center" onChange={(e) => set('business_name_en', e.target.value)} /></Field>
+              <Field label="მთავარი ეკრანის სათაური"><input className="a-input" lang="en" maxLength={200} value={s.hero_title_en ?? ''} onChange={(e) => set('hero_title_en', e.target.value)} /></Field>
+              <Field label="მთავარი ეკრანის ქვესათაური"><textarea className="a-input min-h-[70px]" lang="en" maxLength={500} value={s.hero_subtitle_en ?? ''} onChange={(e) => set('hero_subtitle_en', e.target.value)} /></Field>
+              <Field label="„ჩვენ შესახებ“ — სათაური"><input className="a-input" lang="en" maxLength={200} value={s.about_title_en ?? ''} onChange={(e) => set('about_title_en', e.target.value)} /></Field>
+              <Field label="„ჩვენ შესახებ“ — ტექსტი" hint="აბზაცების გამოსაყოფად დატოვეთ ცარიელი ხაზი.">
+                <textarea className="a-input min-h-[150px]" lang="en" maxLength={4000} value={s.about_text_en ?? ''} onChange={(e) => set('about_text_en', e.target.value)} />
+              </Field>
+              <Field label="სამუშაო საათები"><textarea className="a-input min-h-[70px]" lang="en" maxLength={500} value={s.opening_hours_en ?? ''} onChange={(e) => set('opening_hours_en', e.target.value)} /></Field>
+              <Field label="შენიშვნა ჯავშნის ფორმასთან"><input className="a-input" lang="en" maxLength={500} value={s.contact_note_en ?? ''} onChange={(e) => set('contact_note_en', e.target.value)} /></Field>
+            </Section>
+          )}
 
           <Section title="საკონტაქტო ინფორმაცია">
             <p className="rounded-xl bg-ivory-50 p-3 text-xs leading-relaxed text-ink-500">

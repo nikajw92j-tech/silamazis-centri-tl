@@ -472,7 +472,7 @@ await expectOk('a request without a branch still works (older site version)', as
   if (!rows[0].id) throw new Error('no id');
 });
 await expectOk('re-running every migration leaves exactly one booking function of each kind', async () => {
-  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql', '0012_service_photos_more.sql'])
+  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql', '0012_service_photos_more.sql', '0013_english.sql'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   const n = (await db.query(`select proname, count(*)::int n from pg_proc where proname in ('submit_appointment','get_booked_slots') group by proname order by 1`)).rows;
   if (n.some((r) => r.n !== 1)) throw new Error(JSON.stringify(n));
@@ -500,6 +500,43 @@ await expectOk('0012 photos are not added to the gallery', async () => {
   const n = (await db.query(`select count(*)::int n from gallery where image_url like '/images/services/%'`)).rows[0].n;
   if (n !== 0) throw new Error(String(n));
 });
+
+console.log('\n0013 — English version');
+await expectOk('0013_english.sql', () => db.exec(readFileSync(new URL('../supabase/migrations/0013_english.sql', import.meta.url), 'utf8')));
+await expectOk('every service, category and branch has an English name', async () => {
+  const r = (await db.query(`select
+      (select count(*) from services where name_en is null)::int s,
+      (select count(*) from service_categories where name_en is null)::int c,
+      (select count(*) from branches where name_en is null or address_en is null)::int b,
+      (select count(*) from gallery where title is not null and title_en is null)::int g`)).rows[0];
+  if (r.s || r.c || r.b || r.g) throw new Error('untranslated: ' + JSON.stringify(r));
+});
+await expectOk('spot checks: names, prices untouched', async () => {
+  const q = async (slug, ka) => (await db.query(`select s.name_en from services s join service_categories c on c.id = s.category_id where c.slug = $1 and s.name = $2`, [slug, ka])).rows[0]?.name_en;
+  const want = [['laser-epilation', 'სახე', 'Full face'], ['bio-epilation', 'ბიკინი', 'Bikini'], ['makeup', 'საპატარძლო მაკიაჟი', 'Bridal makeup'], ['aesthetics', 'RF ლიფტინგი (5 სეანსი)', 'RF lifting (5 sessions)']];
+  for (const [slug, ka, en] of want) { const got = await q(slug, ka); if (got !== en) throw new Error(`${ka}: ${got}`); }
+  const fringe = (await db.query(`select name_en from services where name like '%ოლკ%'`)).rows[0]?.name_en;
+  if (fringe !== 'Fringe (bangs) trim') throw new Error('fringe: ' + fringe);
+});
+await expectOk('site texts translated (hero, about, hours, note)', async () => {
+  const st = (await db.query('select business_name_en, hero_title_en, about_text_en, opening_hours_en, contact_note_en from website_settings')).rows[0];
+  if (Object.values(st).some((v) => !v)) throw new Error(JSON.stringify(st));
+});
+await expectOk('translations edited in the admin are kept on re-run', async () => {
+  await admin(`update services set name_en = 'Edited' where name = 'წვერი'`);
+  await db.query(`delete from app_migrations where id = '0013_english'`);
+  await db.exec(readFileSync(new URL('../supabase/migrations/0013_english.sql', import.meta.url), 'utf8'));
+  const n = (await db.query(`select name_en from services where name = 'წვერი'`)).rows[0].name_en;
+  if (n !== 'Edited') throw new Error(n);
+  await admin(`update services set name_en = 'Beard trim' where name = 'წვერი'`);
+});
+await expectOk('visitors can read the English columns; only admins can change them', async () => {
+  const r = (await anon(`select name_en from service_categories where slug = 'nails'`)).rows[0];
+  if (r?.name_en !== 'Nails') throw new Error(JSON.stringify(r));
+  const u = await user(`update services set name_en = 'x'`);
+  if (u.affectedRows !== 0) throw new Error('non-admin updated ' + u.affectedRows);
+});
+await expectFail('English texts have length limits', () => admin(`update services set name_en = repeat('a', 121) where name = 'წვერი'`), /check constraint/);
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

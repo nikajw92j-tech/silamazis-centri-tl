@@ -16,8 +16,10 @@ import { EmptyState, PageHeader, Pill, SearchInput } from '../components';
 interface Draft {
   id?: string;
   name: string;
+  name_en: string;
   category_id: string;
   description: string;
+  description_en: string;
   duration_minutes: string;
   image_url: string | null;
   image_path: string | null;
@@ -34,8 +36,10 @@ interface Draft {
 
 const emptyDraft = (category_id = ''): Draft => ({
   name: '',
+  name_en: '',
   category_id,
   description: '',
+  description_en: '',
   duration_minutes: '',
   image_url: null,
   image_path: null,
@@ -54,6 +58,8 @@ export default function ServicesAdmin() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [prices, setPrices] = useState<Price[]>([]);
   const [loading, setLoading] = useState(true);
+  // The English columns exist once migration 0013 is applied.
+  const hasEnglish = services.length > 0 && 'name_en' in services[0];
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -100,8 +106,10 @@ export default function ServicesAdmin() {
     setDraft({
       id: s.id,
       name: s.name,
+      name_en: s.name_en ?? '',
       category_id: s.category_id ?? '',
       description: s.description ?? '',
+      description_en: s.description_en ?? '',
       duration_minutes: s.duration_minutes?.toString() ?? '',
       image_url: s.image_url,
       image_path: s.image_path,
@@ -152,6 +160,8 @@ export default function ServicesAdmin() {
         image_path,
         is_active: draft.is_active,
         is_featured: draft.is_featured,
+        // English texts (migration 0013) — only once the database has those columns.
+        ...(hasEnglish ? { name_en: draft.name_en.trim() || null, description_en: draft.description_en.trim() || null } : {}),
       };
       let id = draft.id;
       if (id) {
@@ -370,6 +380,12 @@ export default function ServicesAdmin() {
                 <label className="a-label" htmlFor="s-name">სახელი *</label>
                 <input id="s-name" className="a-input" value={draft.name} maxLength={120} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
               </div>
+              {hasEnglish && (
+                <div>
+                  <label className="a-label" htmlFor="s-name-en">სახელი ინგლისურად (English)</label>
+                  <input id="s-name-en" className="a-input" lang="en" value={draft.name_en} maxLength={120} placeholder={draft.name} onChange={(e) => setDraft({ ...draft, name_en: e.target.value })} />
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="a-label" htmlFor="s-cat">კატეგორია</label>
@@ -387,6 +403,13 @@ export default function ServicesAdmin() {
                 <label className="a-label" htmlFor="s-desc">აღწერა</label>
                 <textarea id="s-desc" className="a-input min-h-[96px]" maxLength={1500} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
               </div>
+              {hasEnglish && (
+                <div>
+                  <label className="a-label" htmlFor="s-desc-en">აღწერა ინგლისურად (English)</label>
+                  <textarea id="s-desc-en" className="a-input min-h-[72px]" lang="en" maxLength={1500} value={draft.description_en} onChange={(e) => setDraft({ ...draft, description_en: e.target.value })} />
+                  <p className="mt-1 text-[11px] text-ink-400">ცარიელის შემთხვევაში ინგლისურ საიტზე ქართული ტექსტი გამოჩნდება.</p>
+                </div>
+              )}
               <fieldset className="rounded-xl border border-ink/[0.08] p-4">
                 <legend className="px-1 text-xs font-medium text-ink-500">ფასი (GEL ₾)</legend>
                 <div className="grid grid-cols-2 gap-3">
@@ -472,10 +495,11 @@ function CategoriesModal({
 }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [edits, setEdits] = useState<Record<string, { name: string; description: string }>>({});
+  const [edits, setEdits] = useState<Record<string, { name: string; description: string; name_en: string; description_en: string }>>({});
+  const catEnglish = categories.length > 0 && 'name_en' in categories[0];
 
   useEffect(() => {
-    if (open) setEdits(Object.fromEntries(categories.map((c) => [c.id, { name: c.name, description: c.description ?? '' }])));
+    if (open) setEdits(Object.fromEntries(categories.map((c) => [c.id, { name: c.name, description: c.description ?? '', name_en: c.name_en ?? '', description_en: c.description_en ?? '' }])));
   }, [open, categories]);
 
   const add = async () => {
@@ -496,7 +520,7 @@ function CategoriesModal({
   const saveOne = async (c: Category) => {
     const e = edits[c.id];
     if (!e?.name.trim()) return toast.error('სახელი სავალდებულოა.');
-    const { error } = await supabase.from('service_categories').update({ name: e.name.trim(), description: e.description.trim() || null }).eq('id', c.id);
+    const { error } = await supabase.from('service_categories').update({ name: e.name.trim(), description: e.description.trim() || null, ...(catEnglish ? { name_en: e.name_en.trim() || null, description_en: e.description_en.trim() || null } : {}) }).eq('id', c.id);
     if (error) return toast.error(errorMessage(error));
     toast.success('შენახულია.');
     onChanged();
@@ -554,6 +578,12 @@ function CategoriesModal({
               <button type="button" className="a-icon-btn hover:!text-red-600" onClick={() => remove(c)} aria-label="წაშლა"><Trash2 size={15} /></button>
             </div>
             <input className="a-input mt-2 !py-2 text-xs" placeholder="მოკლე აღწერა (ჩანს საიტზე)" value={edits[c.id]?.description ?? ''} maxLength={500} onChange={(e) => setEdits({ ...edits, [c.id]: { ...edits[c.id], description: e.target.value } })} />
+            {catEnglish && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input className="a-input !py-2 text-xs" lang="en" placeholder="Name in English" aria-label="კატეგორიის სახელი ინგლისურად" value={edits[c.id]?.name_en ?? ''} maxLength={80} onChange={(e) => setEdits({ ...edits, [c.id]: { ...edits[c.id], name_en: e.target.value } })} />
+                <input className="a-input !py-2 text-xs" lang="en" placeholder="Short description in English" aria-label="აღწერა ინგლისურად" value={edits[c.id]?.description_en ?? ''} maxLength={500} onChange={(e) => setEdits({ ...edits, [c.id]: { ...edits[c.id], description_en: e.target.value } })} />
+              </div>
+            )}
           </li>
         ))}
       </ul>

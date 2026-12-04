@@ -2,8 +2,10 @@ import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import type { Settings } from '../../lib/types';
 import { Reveal } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 export function About({ settings, categoryCount, serviceCount }: { settings: Settings | null; categoryCount: number; serviceCount: number }) {
+  const { t, pick } = useLang();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
   const imgY = useTransform(scrollYProgress, [0, 1], ['-8%', '8%']);
@@ -11,13 +13,13 @@ export function About({ settings, categoryCount, serviceCount }: { settings: Set
 
   const since = settings?.founded_year ?? 2002;
   const years = new Date().getFullYear() - since;
-  const paragraphs = (settings?.about_text ?? '').split(/\n\s*\n/).filter(Boolean);
+  const paragraphs = pick(settings, 'about_text').split(/\n\s*\n/).filter(Boolean);
   const image = settings?.about_image_url || '/images/hair-long-layers.jpg';
 
   const stats = [
-    { value: `${years}+`, label: 'წელი გამოცდილება' },
-    { value: String(categoryCount), label: 'მიმართულება' },
-    { value: String(serviceCount), label: 'მომსახურება' },
+    { value: `${years}+`, label: t('წელი გამოცდილება', 'years of experience') },
+    { value: String(categoryCount), label: t('მიმართულება', categoryCount === 1 ? 'specialty' : 'specialties') },
+    { value: String(serviceCount), label: t('მომსახურება', 'services') },
   ];
 
   return (
@@ -34,19 +36,19 @@ export function About({ settings, categoryCount, serviceCount }: { settings: Set
         <Reveal className="lg:col-span-5">
           <div className="relative">
             <div className="relative aspect-[4/5] overflow-hidden">
-              <motion.img style={{ y: imgY, scale: 1.18 }} src={image} alt="T&L-ის ოსტატის ნამუშევარი" className="h-full w-full object-cover" loading="lazy" />
+              <motion.img style={{ y: imgY, scale: 1.18 }} src={image} alt={t('T&L-ის ოსტატის ნამუშევარი', 'Work by a T&L specialist')} className="h-full w-full object-cover" loading="lazy" />
             </div>
             <div className="absolute -bottom-8 -right-4 bg-ink px-7 py-6 text-ivory sm:-right-8">
               <span className="block font-display text-5xl font-light italic">{since}</span>
-              <span className="mt-1 block text-[11px] tracking-[0.14em] text-ivory/60">წლიდან თქვენთან</span>
+              <span className="mt-1 block text-[11px] tracking-[0.14em] text-ivory/60">{t('წლიდან თქვენთან', 'with you since')}</span>
             </div>
           </div>
         </Reveal>
 
         <div className="lg:col-span-7 lg:pl-4">
           <Reveal>
-            <span className="eyebrow">ჩვენ შესახებ</span>
-            <h2 className="heading-xl mt-5 text-[34px] sm:text-[44px] lg:text-[52px]">{settings?.about_title}</h2>
+            <span className="eyebrow">{t('ჩვენ შესახებ', 'About us')}</span>
+            <h2 className="heading-xl mt-5 text-[34px] sm:text-[44px] lg:text-[52px]">{pick(settings, 'about_title')}</h2>
           </Reveal>
           <div className="mt-8 space-y-5">
             {paragraphs.map((p, i) => (

@@ -1,6 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { realtimeAvailable, supabase } from '../lib/supabase';
 import type { Branch, Category, GalleryItem, Price, Service, Settings } from '../lib/types';
+import { getLang, useLang } from '../i18n/lang';
+
+/** A row with its texts in English: every `field` takes `field_en` when that is filled in. */
+function localize<T extends object>(row: T, fields: string[]): T {
+  const r = { ...row } as Record<string, unknown>;
+  for (const f of fields) {
+    const en = r[`${f}_en`];
+    if (typeof en === 'string' && en.trim()) r[f] = en;
+  }
+  return r as T;
+}
+const SETTINGS_TEXTS = ['business_name', 'hero_title', 'hero_subtitle', 'about_title', 'about_text', 'opening_hours', 'contact_note'];
 
 interface SiteData {
   settings: Settings | null;
@@ -45,7 +57,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
     ]);
     const firstError = s.error || c.error || sv.error || p.error || g.error || b.error;
     if (firstError) {
-      setError('კონტენტის ჩატვირთვა ვერ მოხერხდა.');
+      setError(getLang() === 'en' ? 'The content could not be loaded.' : 'კონტენტის ჩატვირთვა ვერ მოხერხდა.');
       console.error(firstError);
     } else {
       setError(null);
@@ -96,10 +108,22 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
     };
   }, [reload]);
 
-  const value = useMemo(
-    () => ({ settings, categories, services, prices, gallery, branches, loading, error, reload }),
-    [settings, categories, services, prices, gallery, branches, loading, error, reload],
-  );
+  // In English every visitor-facing text comes from its *_en column (Georgian when that is empty).
+  const { lang } = useLang();
+  const value = useMemo(() => {
+    if (lang !== 'en') return { settings, categories, services, prices, gallery, branches, loading, error, reload };
+    return {
+      settings: settings && localize(settings, SETTINGS_TEXTS),
+      categories: categories.map((c) => localize(c, ['name', 'description'])),
+      services: services.map((x) => localize(x, ['name', 'description'])),
+      prices: prices.map((x) => localize(x, ['label'])),
+      gallery: gallery.map((g) => localize(g, ['title', 'description'])),
+      branches: branches.map((b) => localize(b, ['name', 'address'])),
+      loading,
+      error,
+      reload,
+    };
+  }, [lang, settings, categories, services, prices, gallery, branches, loading, error, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -114,17 +138,19 @@ export function effectivePrice(p: Price): number {
   return p.price_type === 'fixed' && p.discount_enabled && p.promo_price !== null ? p.promo_price : p.price;
 }
 
-const OTHER: Category = { id: '__other', name: 'სხვა მომსახურებები', slug: 'other', description: null, sort_order: 9999, is_active: true };
+const OTHER: Category = { id: '__other', name: 'სხვა მომსახურებები', name_en: 'Other services', slug: 'other', description: null, sort_order: 9999, is_active: true };
 
 /** Categories and services as the site shows them: services without an (active) category are grouped under "სხვა". */
 export function useCatalog() {
   const { categories, services } = useSiteData();
+  const { lang } = useLang();
   return useMemo(() => {
     const ids = new Set(categories.map((c) => c.id));
     const svcs = services.map((s) => (s.category_id && ids.has(s.category_id) ? s : { ...s, category_id: OTHER.id }));
-    const cats = svcs.some((s) => s.category_id === OTHER.id) ? [...categories, OTHER] : categories;
+    const other = lang === 'en' ? localize(OTHER, ['name']) : OTHER;
+    const cats = svcs.some((s) => s.category_id === OTHER.id) ? [...categories, other] : categories;
     return { cats, svcs };
-  }, [categories, services]);
+  }, [categories, services, lang]);
 }
 
 export const categorySlug = (c: Category) => c.slug || c.id;

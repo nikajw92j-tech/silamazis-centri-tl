@@ -4,10 +4,12 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { ArrowDown } from 'lucide-react';
 import type { Settings } from '../../lib/types';
 import { EASE } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 const MotionLink = motion.create(Link);
 
 export function Hero({ settings }: { settings: Settings | null }) {
+  const { t, pick } = useLang();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
@@ -15,8 +17,8 @@ export function Hero({ settings }: { settings: Settings | null }) {
   const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
 
   const image = settings?.hero_image_url || '/images/hero-updo.jpg';
-  const title = settings?.hero_title || 'სილამაზე, რომელსაც 2002 წლიდან ვქმნით';
-  const subtitle = settings?.hero_subtitle || '';
+  const title = pick(settings, 'hero_title') || t('სილამაზე, რომელსაც 2002 წლიდან ვქმნით', 'Beauty we have been creating since 2002');
+  const subtitle = pick(settings, 'hero_subtitle');
   const words = title.split(' ');
   const since = settings?.founded_year ?? 2002;
 
@@ -46,7 +48,7 @@ export function Hero({ settings }: { settings: Settings | null }) {
       >
         <div className="relative w-full">
           <div className="absolute -inset-4 translate-x-6 translate-y-6 border border-champagne/30" />
-          <img src={image} alt="ელეგანტური საღამოს ვარცხნილობა" className="relative aspect-[2/3] max-h-[78vh] w-full object-cover" />
+          <img src={image} alt={t('ელეგანტური საღამოს ვარცხნილობა', 'An elegant evening updo')} className="relative aspect-[2/3] max-h-[78vh] w-full object-cover" />
         </div>
       </motion.div>
 
@@ -57,7 +59,7 @@ export function Hero({ settings }: { settings: Settings | null }) {
           transition={{ duration: 1, delay: 0.6, ease: EASE }}
           className="eyebrow !text-champagne-300"
         >
-          თბილისი · {since} წლიდან
+          {t(`თბილისი · ${since} წლიდან`, `Tbilisi · since ${since}`)}
         </motion.span>
 
         <h1 className="heading-xl mt-6 max-w-[15ch] text-[40px] leading-[1.18] sm:text-[56px] lg:max-w-[17ch] lg:text-[60px] xl:text-[68px]">
@@ -94,10 +96,10 @@ export function Hero({ settings }: { settings: Settings | null }) {
           className="mt-10 flex flex-wrap gap-3"
         >
           <Link to="/booking" className="btn-light">
-            ჯავშნის მოთხოვნა
+            {t('ჯავშნის მოთხოვნა', 'Request a booking')}
           </Link>
           <Link to="/#services" className="btn-ghost-light">
-            მომსახურებები
+            {t('მომსახურებები', 'Services')}
           </Link>
         </motion.div>
       </motion.div>
@@ -108,7 +110,7 @@ export function Hero({ settings }: { settings: Settings | null }) {
         animate={{ opacity: 1 }}
         transition={{ delay: 2.2, duration: 1 }}
         className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-3 text-[11px] tracking-[0.2em] text-ivory/50 sm:flex lg:left-12 lg:translate-x-0"
-        aria-label="ქვემოთ გადასვლა"
+        aria-label={t('ქვემოთ გადასვლა', 'Scroll down')}
       >
         <motion.span animate={{ y: [0, 6, 0] }} transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}>
           <ArrowDown size={16} strokeWidth={1.25} />

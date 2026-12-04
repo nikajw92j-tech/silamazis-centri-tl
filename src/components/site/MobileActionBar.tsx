@@ -5,6 +5,7 @@ import { CalendarDays, MapPin, Phone, X } from 'lucide-react';
 import type { Branch } from '../../lib/types';
 import { telHref } from '../../lib/format';
 import { EASE } from './primitives';
+import { useLang } from '../../i18n/lang';
 import { useBookingHref } from './Navbar';
 
 /**
@@ -12,6 +13,7 @@ import { useBookingHref } from './Navbar';
  * Appears after the hero and steps aside while the booking / contact forms are on screen.
  */
 export function MobileActionBar({ branches, hidden = false }: { branches: Branch[]; hidden?: boolean }) {
+  const { t } = useLang();
   const { pathname } = useLocation();
   const bookingHref = useBookingHref();
   const [pastHero, setPastHero] = useState(false);
@@ -64,11 +66,11 @@ export function MobileActionBar({ branches, hidden = false }: { branches: Branch
             <div className="mx-auto flex max-w-md gap-2.5">
               {withPhones.length > 0 && (
                 <button type="button" onClick={() => setSheet(true)} className="btn-outline flex-1 !py-3">
-                  <Phone size={16} /> დარეკვა
+                  <Phone size={16} /> {t('დარეკვა', 'Call')}
                 </button>
               )}
               <Link to={bookingHref} className="btn-dark flex-1 !py-3">
-                <CalendarDays size={16} /> ჩაწერა
+                <CalendarDays size={16} /> {t('ჩაწერა', 'Book')}
               </Link>
             </div>
           </motion.div>
@@ -85,7 +87,7 @@ export function MobileActionBar({ branches, hidden = false }: { branches: Branch
             onClick={() => setSheet(false)}
             role="dialog"
             aria-modal="true"
-            aria-label="დარეკვა ფილიალში"
+            aria-label={t('დარეკვა ფილიალში', 'Call a branch')}
           >
             <motion.div
               initial={{ y: '100%' }}
@@ -98,8 +100,8 @@ export function MobileActionBar({ branches, hidden = false }: { branches: Branch
             >
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />
               <div className="mb-2 flex items-center justify-between">
-                <p className="font-serif text-xl font-light">აირჩიეთ ფილიალი</p>
-                <button type="button" onClick={() => setSheet(false)} className="flex h-10 w-10 items-center justify-center rounded-full text-ink-500" aria-label="დახურვა">
+                <p className="font-serif text-xl font-light">{t('აირჩიეთ ფილიალი', 'Choose a branch')}</p>
+                <button type="button" onClick={() => setSheet(false)} className="flex h-10 w-10 items-center justify-center rounded-full text-ink-500" aria-label={t('დახურვა', 'Close')}>
                   <X size={20} />
                 </button>
               </div>

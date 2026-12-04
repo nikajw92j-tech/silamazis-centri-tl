@@ -6,13 +6,15 @@ import clsx from 'clsx';
 import type { Branch, Settings } from '../../lib/types';
 import { telHref } from '../../lib/format';
 import { EASE, FacebookIcon, InstagramIcon } from './primitives';
+import { LanguageSwitch } from './LanguageSwitch';
+import { useLang } from '../../i18n/lang';
 
 // Home page sections are /#anchors; gallery and contact are pages of their own.
 export const NAV_LINKS = [
-  { to: '/#about', label: 'ჩვენ შესახებ' },
-  { to: '/#services', label: 'მომსახურებები' },
-  { to: '/gallery', label: 'გალერეა' },
-  { to: '/contact', label: 'კონტაქტი' },
+  { to: '/#about', label: 'ჩვენ შესახებ', en: 'About' },
+  { to: '/#services', label: 'მომსახურებები', en: 'Services' },
+  { to: '/gallery', label: 'გალერეა', en: 'Gallery' },
+  { to: '/contact', label: 'კონტაქტი', en: 'Contact' },
 ];
 
 const MotionLink = motion.create(Link);
@@ -27,14 +29,15 @@ const isCurrent = (to: string, pathname: string) =>
   to === '/#services' ? pathname.startsWith('/services/') : !to.includes('#') && pathname === to;
 
 export function Logo({ light }: { light?: boolean }) {
+  const { t } = useLang();
   return (
-    <Link to="/" className="group flex items-center gap-3" aria-label="სილამაზის ცენტრი T&L — მთავარი">
+    <Link to="/" className="group flex items-center gap-3" aria-label={t('სილამაზის ცენტრი T&L — მთავარი', 'T&L Beauty Center — home')}>
       <span className={clsx('font-display text-[30px] italic leading-none transition-colors', light ? 'text-ivory' : 'text-ink')}>T&amp;L</span>
       <span className={clsx('hidden h-7 w-px sm:block', light ? 'bg-ivory/30' : 'bg-ink/20')} />
       <span className={clsx('hidden text-[11px] leading-tight tracking-[0.12em] sm:block', light ? 'text-ivory/80' : 'text-ink-500')}>
-        სილამაზის
+        {t('სილამაზის', 'Beauty')}
         <br />
-        ცენტრი
+        {t('ცენტრი', 'Center')}
       </span>
     </Link>
   );
@@ -42,6 +45,7 @@ export function Logo({ light }: { light?: boolean }) {
 
 export function Navbar({ settings, branches = [] }: { settings: Settings | null; branches?: Branch[] }) {
   const { pathname } = useLocation();
+  const { t, pick } = useLang();
   const bookingHref = useBookingHref();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -72,7 +76,7 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
       >
         <div className="container-luxe flex items-center justify-between">
           <Logo light={light} />
-          <nav className="hidden items-center gap-9 lg:flex" aria-label="მთავარი ნავიგაცია">
+          <nav className="hidden items-center gap-9 lg:flex" aria-label={t('მთავარი ნავიგაცია', 'Main navigation')}>
             {NAV_LINKS.map((l) => {
               const current = isCurrent(l.to, pathname);
               return (
@@ -86,20 +90,21 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
                     light ? (current ? 'text-ivory' : 'text-ivory/85 hover:text-ivory') : current ? 'text-ink' : 'text-ink-500 hover:text-ink',
                   )}
                 >
-                  {l.label}
+                  {t(l.label, l.en)}
                 </Link>
               );
             })}
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageSwitch light={light} />
             <Link to={bookingHref} className={clsx('hidden sm:inline-flex', light ? 'btn-ghost-light !py-2.5' : 'btn-dark !py-2.5')}>
-              ჩაწერა
+              {t('ჩაწერა', 'Book')}
             </Link>
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               className={clsx('flex h-11 w-11 items-center justify-center rounded-full lg:hidden', light ? 'text-ivory' : 'text-ink')}
-              aria-label={open ? 'მენიუს დახურვა' : 'მენიუს გახსნა'}
+              aria-label={open ? t('მენიუს დახურვა', 'Close menu') : t('მენიუს გახსნა', 'Open menu')}
               aria-expanded={open}
             >
               {open ? <X size={22} strokeWidth={1.5} /> : <Menu size={22} strokeWidth={1.5} />}
@@ -117,8 +122,8 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: 0.7, ease: EASE }}
           >
-            <nav className="flex flex-1 flex-col gap-1" aria-label="მობილური ნავიგაცია">
-              {[...NAV_LINKS, { to: bookingHref, label: 'ჩაწერა' }].map((l, i) => (
+            <nav className="flex flex-1 flex-col gap-1" aria-label={t('მობილური ნავიგაცია', 'Mobile navigation')}>
+              {[...NAV_LINKS, { to: bookingHref, label: 'ჩაწერა', en: 'Book' }].map((l, i) => (
                 <MotionLink
                   key={l.to}
                   to={l.to}
@@ -130,7 +135,7 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
                   className="flex items-baseline gap-4 border-b border-ink/[0.07] py-4 font-serif text-[28px] font-light text-ink"
                 >
                   <span className="font-display text-sm italic text-gold">0{i + 1}</span>
-                  {l.label}
+                  {t(l.label, l.en)}
                 </MotionLink>
               ))}
             </nav>
@@ -149,7 +154,7 @@ export function Navbar({ settings, branches = [] }: { settings: Settings | null;
                 <div className="ml-auto flex flex-col items-end gap-1 text-right text-sm">
                   {branches.filter((b) => b.phones.length).map((b) => (
                     <a key={b.id} href={telHref(b.phones[b.phones.length - 1])} className="leading-tight">
-                      <span className="block text-[11px] text-ink-400">{b.name.replace(/^T&L\s*[—-]\s*/, '')}</span>
+                      <span className="block text-[11px] text-ink-400">{pick(b, 'name').replace(/^T&L\s*[—-]\s*/, '')}</span>
                       {b.phones[b.phones.length - 1]}
                     </a>
                   ))}

@@ -4,7 +4,8 @@ import { ArrowUpRight, Check, X } from 'lucide-react';
 import clsx from 'clsx';
 import { supabase } from '../../lib/supabase';
 import type { Price } from '../../lib/types';
-import { errorMessage, formatDate, formatPriceTag, formatTime, isoWeekday, parseDate, toISODate, WEEKDAYS, whatsappHref } from '../../lib/format';
+import { errorMessage, formatDate, formatPriceTag, formatTime, isoWeekday, parseDate, toISODate, weekdays, whatsappHref } from '../../lib/format';
+import { useLang } from '../../i18n/lang';
 import { effectivePrice, useCatalog, useSiteData } from '../../hooks/useSiteData';
 import { useBookingCart, type SelectedService } from '../../hooks/useBookingCart';
 import { Spinner } from '../ui/Spinner';
@@ -45,6 +46,7 @@ export function BookingPanel({
   onBooked?: () => void;
 }) {
   const { settings, branches, prices } = useSiteData();
+  const { t } = useLang();
   const { cats, svcs } = useCatalog();
   const cart = useBookingCart();
   const items = cart.items;
@@ -131,17 +133,17 @@ export function BookingPanel({
 
   const validate = (m: Method) => {
     const e: Record<string, string> = {};
-    if (form.name.trim().length < 2) e.name = 'მიუთითეთ სახელი';
-    if (!/^[0-9+() -]{6,25}$/.test(form.phone.trim()) || form.phone.replace(/\D/g, '').length < 6) e.phone = 'მიუთითეთ სწორი ტელეფონის ნომერი';
-    if (!items.length) e.serviceId = 'აირჩიეთ მომსახურება';
-    if (!form.date) e.date = 'აირჩიეთ თარიღი';
-    else if (form.date < today) e.date = 'აირჩიეთ მომავალი თარიღი';
-    else if (dateClosed) e.date = 'ამ დღეს ცენტრი დახურულია';
-    else if (m === 'whatsapp' && form.date > maxDate) e.date = 'ამ თარიღზე ჯავშანი ჯერ არ მიიღება';
-    if (!form.time) e.time = 'აირჩიეთ დრო';
-    if (m === 'whatsapp' && !waBranches.some((b) => b.id === form.branchId)) e.branchId = 'აირჩიეთ ფილიალი';
-    if (m === 'online' && branches.length > 1 && !branches.some((b) => b.id === form.branchId)) e.branchId = 'აირჩიეთ ფილიალი';
-    if (m === 'online' && form.message.length > 1000) e.message = 'მაქსიმუმ 1000 სიმბოლო';
+    if (form.name.trim().length < 2) e.name = t('მიუთითეთ სახელი', 'Please enter your name');
+    if (!/^[0-9+() -]{6,25}$/.test(form.phone.trim()) || form.phone.replace(/\D/g, '').length < 6) e.phone = t('მიუთითეთ სწორი ტელეფონის ნომერი', 'Please enter a valid phone number');
+    if (!items.length) e.serviceId = t('აირჩიეთ მომსახურება', 'Please choose a service');
+    if (!form.date) e.date = t('აირჩიეთ თარიღი', 'Please choose a date');
+    else if (form.date < today) e.date = t('აირჩიეთ მომავალი თარიღი', 'Please choose a future date');
+    else if (dateClosed) e.date = t('ამ დღეს ცენტრი დახურულია', 'The center is closed on this day');
+    else if (m === 'whatsapp' && form.date > maxDate) e.date = t('ამ თარიღზე ჯავშანი ჯერ არ მიიღება', 'Bookings for this date are not accepted yet');
+    if (!form.time) e.time = t('აირჩიეთ დრო', 'Please choose a time');
+    if (m === 'whatsapp' && !waBranches.some((b) => b.id === form.branchId)) e.branchId = t('აირჩიეთ ფილიალი', 'Please choose a branch');
+    if (m === 'online' && branches.length > 1 && !branches.some((b) => b.id === form.branchId)) e.branchId = t('აირჩიეთ ფილიალი', 'Please choose a branch');
+    if (m === 'online' && form.message.length > 1000) e.message = t('მაქსიმუმ 1000 სიმბოლო', 'At most 1000 characters');
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -187,20 +189,20 @@ export function BookingPanel({
     const one = items.length === 1 ? items[0] : null;
     const services = one
       ? [
-          `მომსახურება: ${one.category ? `${one.category.name} — ` : ''}${one.service.name}`,
-          one.optionLabel && `ვარიანტი: ${one.optionLabel}`,
-          one.option && `ფასი: ${priceTag(one.option)}`,
+          `${t('მომსახურება', 'Service')}: ${one.category ? `${one.category.name} — ` : ''}${one.service.name}`,
+          one.optionLabel && `${t('ვარიანტი', 'Option')}: ${one.optionLabel}`,
+          one.option && `${t('ფასი', 'Price')}: ${priceTag(one.option)}`,
         ]
-      : ['მომსახურებები:', ...items.map((i, n) => `${n + 1}. ${fullName(i)}${i.option ? ` — ${priceTag(i.option)}` : ''}`)];
+      : [`${t('მომსახურებები', 'Services')}:`, ...items.map((i, n) => `${n + 1}. ${fullName(i)}${i.option ? ` — ${priceTag(i.option)}` : ''}`)];
     const text = [
-      'გამარჯობა! მსურს ვიზიტის დაჯავშნა.',
+      t('გამარჯობა! მსურს ვიზიტის დაჯავშნა.', 'Hello! I would like to book a visit.'),
       '',
-      `ფილიალი: ${branch.name}${branch.address ? ` (${branch.address})` : ''}`,
+      `${t('ფილიალი', 'Branch')}: ${branch.name}${branch.address ? ` (${branch.address})` : ''}`,
       ...services,
-      `თარიღი: ${formatDate(form.date)}, ${WEEKDAYS[isoWeekday(parseDate(form.date)) - 1]}`,
-      `დრო: ${form.time}`,
-      `სახელი: ${form.name.trim()}`,
-      `ტელეფონი: ${form.phone.trim()}`,
+      `${t('თარიღი', 'Date')}: ${formatDate(form.date)}, ${weekdays()[isoWeekday(parseDate(form.date)) - 1]}`,
+      `${t('დრო', 'Time')}: ${form.time}`,
+      `${t('სახელი', 'Name')}: ${form.name.trim()}`,
+      `${t('ტელეფონი', 'Phone')}: ${form.phone.trim()}`,
     ]
       .filter((l): l is string => typeof l === 'string')
       .join('\n');
@@ -216,21 +218,21 @@ export function BookingPanel({
 
   // ---- fields shared by both forms
   const nameField = (
-    <Field label="სახელი და გვარი" error={errors.name}>
-      <input className="field-luxe" value={form.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" maxLength={100} placeholder="მაგ. ნინო ბერიძე" />
+    <Field label={t('სახელი და გვარი', 'Full name')} error={errors.name}>
+      <input className="field-luxe" value={form.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" maxLength={100} placeholder={t('მაგ. ნინო ბერიძე', 'e.g. Nino Beridze')} />
     </Field>
   );
   const phoneField = (
-    <Field label="ტელეფონი" error={errors.phone}>
+    <Field label={t('ტელეფონი', 'Phone')} error={errors.phone}>
       <input className="field-luxe" type="tel" inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" maxLength={25} placeholder="+995 5__ __ __ __" />
     </Field>
   );
   // On the booking page the services are a field; in the modal they are listed in its header.
   const serviceField = !editable ? null : (
     <div className="sm:col-span-2">
-      <span className="text-xs text-ink-400">{items.length > 1 ? 'მომსახურებები' : 'მომსახურება'}</span>
+      <span className="text-xs text-ink-400">{items.length > 1 ? t('მომსახურებები', 'Services') : t('მომსახურება', 'Service')}</span>
       {items.length > 0 && (
-        <ul className="mt-3 space-y-2" aria-label="არჩეული მომსახურებები">
+        <ul className="mt-3 space-y-2" aria-label={t('არჩეული მომსახურებები', 'Selected services')}>
           {items.map((i) => (
             <li key={i.key} className="flex items-start justify-between gap-4 rounded-2xl border border-ink/10 bg-ivory-200/50 px-4 py-3 sm:px-5">
               <div className="min-w-0">
@@ -241,15 +243,15 @@ export function BookingPanel({
                 </span>
                 {i.option && <span className="mt-0.5 block text-sm tabular-nums text-ink-500">{priceTag(i.option)}</span>}
               </div>
-              <button type="button" onClick={() => cart.remove(i)} aria-label={`წაშლა: ${i.title}`} className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-ink/5 hover:text-ink">
+              <button type="button" onClick={() => cart.remove(i)} aria-label={t(`წაშლა: ${i.title}`, `Remove: ${i.title}`)} className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-ink/5 hover:text-ink">
                 <X size={15} />
               </button>
             </li>
           ))}
         </ul>
       )}
-      <select className="field-luxe cursor-pointer" aria-label="მომსახურების დამატება" value="" onChange={(e) => addService(e.target.value)}>
-        <option value="">{items.length ? '+ მომსახურების დამატება' : 'აირჩიეთ მომსახურება'}</option>
+      <select className="field-luxe cursor-pointer" aria-label={t('მომსახურების დამატება', 'Add a service')} value="" onChange={(e) => addService(e.target.value)}>
+        <option value="">{items.length ? t('+ მომსახურების დამატება', '+ Add a service') : t('აირჩიეთ მომსახურება', 'Choose a service')}</option>
         {grouped.map(({ c, list }) => (
           <optgroup key={c.id} label={c.name}>
             {list.map((s) => (
@@ -262,7 +264,7 @@ export function BookingPanel({
       </select>
       {pending && pendingOptions.length > 1 && (
         <div className="mt-4">
-          <span className="text-xs text-ink-400">{pending.name} — აირჩიეთ ვარიანტი</span>
+          <span className="text-xs text-ink-400">{pending.name} — {t('აირჩიეთ ვარიანტი', 'choose an option')}</span>
           <div className="mt-2 flex flex-wrap gap-2">
             {pendingOptions.map((p) => {
               const on = cart.has({ serviceId: pending.id, optionId: p.id });
@@ -277,7 +279,7 @@ export function BookingPanel({
                   }}
                   className={clsx('rounded-full border px-4 py-2 text-[13px] transition-all', on ? 'border-ink bg-ink text-ivory' : 'border-ink/15 text-ink hover:border-ink')}
                 >
-                  {p.label ?? 'ძირითადი'} · <span className="tabular-nums">{priceTag(p)}</span>
+                  {p.label ?? t('ძირითადი', 'Standard')} · <span className="tabular-nums">{priceTag(p)}</span>
                 </button>
               );
             })}
@@ -289,17 +291,17 @@ export function BookingPanel({
   );
   const dateTimeFields = (
     <>
-      <Field label="სასურველი თარიღი" error={errors.date || (dateClosed ? 'ამ დღეს ცენტრი დახურულია' : '')} className="sm:col-span-2">
+      <Field label={t('სასურველი თარიღი', 'Preferred date')} error={errors.date || (dateClosed ? t('ამ დღეს ცენტრი დახურულია', 'The center is closed on this day') : '')} className="sm:col-span-2">
         <input className="field-luxe" type="date" min={today} max={maxDate} value={form.date} onChange={(e) => set('date', e.target.value)} />
       </Field>
 
       <div className="sm:col-span-2">
-        <span className="text-xs text-ink-400">სასურველი დრო</span>
+        <span className="text-xs text-ink-400">{t('სასურველი დრო', 'Preferred time')}</span>
         {!form.date ? (
-          <p className="mt-3 text-sm text-ink-300">ჯერ აირჩიეთ თარიღი</p>
+          <p className="mt-3 text-sm text-ink-300">{t('ჯერ აირჩიეთ თარიღი', 'Choose a date first')}</p>
         ) : slotsLoading ? (
           <p className="mt-3 flex items-center gap-2 text-sm text-ink-400">
-            <Spinner className="h-3.5 w-3.5" /> თავისუფალი დროის შემოწმება…
+            <Spinner className="h-3.5 w-3.5" /> {t('თავისუფალი დროის შემოწმება…', 'Checking available times…')}
           </p>
         ) : (
           <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
@@ -311,7 +313,7 @@ export function BookingPanel({
                   type="button"
                   disabled={disabled}
                   onClick={() => set('time', s)}
-                  title={booked.includes(s) ? 'დაკავებულია' : undefined}
+                  title={booked.includes(s) ? t('დაკავებულია', 'Booked') : undefined}
                   className={clsx(
                     'rounded-full border py-2 text-[13px] tabular-nums transition-all',
                     form.time === s
@@ -333,7 +335,7 @@ export function BookingPanel({
   );
   const branchField = (list: typeof branches, name: string) => (
     <fieldset className="sm:col-span-2">
-      <legend className="text-xs text-ink-400">რომელ ფილიალში გსურთ მოსვლა? *</legend>
+      <legend className="text-xs text-ink-400">{t('რომელ ფილიალში გსურთ მოსვლა? *', 'Which branch would you like to visit? *')}</legend>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {list.map((b) => (
           <ChoiceCard
@@ -347,7 +349,7 @@ export function BookingPanel({
             extra={
               b.map_url && (
                 <a href={b.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] text-gold-dark underline-offset-4 hover:underline">
-                  რუკაზე ნახვა <ArrowUpRight size={12} />
+                  {t('რუკაზე ნახვა', 'View on map')} <ArrowUpRight size={12} />
                 </a>
               )
             }
@@ -367,7 +369,7 @@ export function BookingPanel({
   };
   const closeButton = onClose && (
     <button type="button" onClick={onClose} className="btn-outline">
-      დახურვა
+      {t('დახურვა', 'Close')}
     </button>
   );
 
@@ -391,14 +393,14 @@ export function BookingPanel({
           >
             <Check size={28} strokeWidth={1.5} />
           </motion.span>
-          <h3 className="mt-8 font-serif text-2xl font-light">მოთხოვნა მიღებულია</h3>
+          <h3 className="mt-8 font-serif text-2xl font-light">{t('მოთხოვნა მიღებულია', 'Request received')}</h3>
           <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-500">
-            {done.service} — {formatDate(done.date)}, {done.time}{done.branch && <>, {done.branch}</>}. ადმინისტრატორი მალე დაგიკავშირდებათ ჯავშნის დასადასტურებლად.
+            {done.service} — {formatDate(done.date)}, {done.time}{done.branch && <>, {done.branch}</>}. {t('ადმინისტრატორი მალე დაგიკავშირდებათ ჯავშნის დასადასტურებლად.', 'An administrator will contact you shortly to confirm your booking.')}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             {closeButton ?? (
               <button type="button" onClick={() => setDone(null)} className="btn-outline">
-                ახალი მოთხოვნა
+                {t('ახალი მოთხოვნა', 'New request')}
               </button>
             )}
           </div>
@@ -421,16 +423,16 @@ export function BookingPanel({
           >
             <WhatsAppIcon size={28} />
           </motion.span>
-          <h3 className="mt-8 font-serif text-2xl font-light">WhatsApp გაიხსნა</h3>
+          <h3 className="mt-8 font-serif text-2xl font-light">{t('WhatsApp გაიხსნა', 'WhatsApp opened')}</h3>
           <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-500">
-            შეტყობინება უკვე შევსებულია — დარჩა მხოლოდ „გაგზავნა“ WhatsApp-ში. {waSent.branch} დაგიკავშირდებათ ჯავშნის დასადასტურებლად.
+            {t('შეტყობინება უკვე შევსებულია — დარჩა მხოლოდ „გაგზავნა“ WhatsApp-ში.', 'The message is ready — just press “Send” in WhatsApp.')} {waSent.branch} {t('დაგიკავშირდებათ ჯავშნის დასადასტურებლად.', 'will contact you to confirm your booking.')}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href={waSent.url} target="_blank" rel="noreferrer" className="btn-dark">
-              <WhatsAppIcon size={16} /> ხელახლა გახსნა
+              <WhatsAppIcon size={16} /> {t('ხელახლა გახსნა', 'Open again')}
             </a>
             <button type="button" onClick={() => setWaSent(null)} className="btn-outline">
-              ფორმაზე დაბრუნება
+              {t('ფორმაზე დაბრუნება', 'Back to the form')}
             </button>
             {closeButton}
           </div>
@@ -438,15 +440,15 @@ export function BookingPanel({
       ) : (
         <motion.div key="booking" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <fieldset>
-            <legend className="font-serif text-[22px] font-light leading-snug text-ink sm:text-[26px]">აირჩიეთ ჯავშნის მეთოდი</legend>
+            <legend className="font-serif text-[22px] font-light leading-snug text-ink sm:text-[26px]">{t('აირჩიეთ ჯავშნის მეთოდი', 'Choose how to book')}</legend>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <ChoiceCard
                 name="booking-method"
                 value="online"
                 checked={method === 'online'}
                 onChange={() => pickMethod('online')}
-                title="ონლაინ ჯავშანი"
-                text="შეავსეთ ფორმა საიტზე — ადმინისტრატორი დაგიკავშირდებათ და დაგიდასტურებთ."
+                title={t('ონლაინ ჯავშანი', 'Online booking')}
+                text={t('შეავსეთ ფორმა საიტზე — ადმინისტრატორი დაგიკავშირდებათ და დაგიდასტურებთ.', 'Fill in the form on the site — an administrator will contact you and confirm.')}
               />
               <ChoiceCard
                 name="booking-method"
@@ -454,8 +456,8 @@ export function BookingPanel({
                 checked={method === 'whatsapp'}
                 onChange={() => pickMethod('whatsapp')}
                 disabled={waBranches.length === 0}
-                title="WhatsApp-ით ჯავშანი"
-                text={waBranches.length ? 'მზა შეტყობინება გაიხსნება WhatsApp-ში, არჩეული ფილიალის ნომერზე.' : 'WhatsApp-ის ნომერი ჯერ არ არის მითითებული.'}
+                title={t('WhatsApp-ით ჯავშანი', 'Book via WhatsApp')}
+                text={waBranches.length ? t('მზა შეტყობინება გაიხსნება WhatsApp-ში, არჩეული ფილიალის ნომერზე.', 'A ready-made message opens in WhatsApp, to the chosen branch’s number.') : t('WhatsApp-ის ნომერი ჯერ არ არის მითითებული.', 'No WhatsApp number has been added yet.')}
               />
             </div>
           </fieldset>
@@ -463,36 +465,36 @@ export function BookingPanel({
           <AnimatePresence mode="wait">
             {method === null ? (
               <motion.div key="hint" {...formMotion} className="mt-8 border-t border-ink/10 pt-6">
-                <p className="text-sm leading-relaxed text-ink-400">აირჩიეთ ერთ-ერთი მეთოდი — შემდეგ გამოჩნდება შესაბამისი ფორმა.</p>
+                <p className="text-sm leading-relaxed text-ink-400">{t('აირჩიეთ ერთ-ერთი მეთოდი — შემდეგ გამოჩნდება შესაბამისი ფორმა.', 'Choose one of the options — the matching form will appear.')}</p>
                 {editable && items.length > 0 && (
                   <p className="mt-3 text-sm text-ink-500">
-                    {items.length > 1 ? 'არჩეული მომსახურებები' : 'არჩეული მომსახურება'}: <span className="text-ink">{items.map(fullName).join('; ')}</span>
+                    {items.length > 1 ? t('არჩეული მომსახურებები', 'Selected services') : t('არჩეული მომსახურება', 'Selected service')}: <span className="text-ink">{items.map(fullName).join('; ')}</span>
                   </p>
                 )}
               </motion.div>
             ) : method === 'online' ? (
-              <motion.form key="online" {...formMotion} onSubmit={submitOnline} noValidate aria-label="ონლაინ ჯავშანი" className="mt-10 grid gap-7 sm:grid-cols-2">
+              <motion.form key="online" {...formMotion} onSubmit={submitOnline} noValidate aria-label={t('ონლაინ ჯავშანი', 'Online booking')} className="mt-10 grid gap-7 sm:grid-cols-2">
                 {nameField}
                 {phoneField}
                 {serviceField}
                 {branches.length > 1 && branchField(branches, 'online-branch')}
                 {dateTimeFields}
-                <Field label="დამატებითი ინფორმაცია (არასავალდებულო)" error={errors.message} className="sm:col-span-2">
-                  <textarea className="field-luxe min-h-[90px] resize-y" value={form.message} onChange={(e) => set('message', e.target.value)} maxLength={1000} placeholder="მაგ. თმის სიგრძე, სასურველი ოსტატი…" />
+                <Field label={t('დამატებითი ინფორმაცია (არასავალდებულო)', 'Additional information (optional)')} error={errors.message} className="sm:col-span-2">
+                  <textarea className="field-luxe min-h-[90px] resize-y" value={form.message} onChange={(e) => set('message', e.target.value)} maxLength={1000} placeholder={t('მაგ. თმის სიგრძე, სასურველი ოსტატი…', 'e.g. hair length, preferred specialist…')} />
                 </Field>
 
                 {missingServices}
                 {serverError && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2" role="alert">{serverError}</p>}
 
                 <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs leading-relaxed text-ink-400">მოთხოვნის გაგზავნით ეთანხმებით, რომ დაგიკავშირდეთ მითითებულ ნომერზე.</p>
+                  <p className="text-xs leading-relaxed text-ink-400">{t('მოთხოვნის გაგზავნით ეთანხმებით, რომ დაგიკავშირდეთ მითითებულ ნომერზე.', 'By sending the request you agree that we may contact you on this number.')}</p>
                   <button type="submit" disabled={submitting} className="btn-dark min-w-[200px]">
-                    {submitting ? <Spinner /> : 'მოთხოვნის გაგზავნა'}
+                    {submitting ? <Spinner /> : t('მოთხოვნის გაგზავნა', 'Send request')}
                   </button>
                 </div>
               </motion.form>
             ) : (
-              <motion.form key="whatsapp" {...formMotion} onSubmit={submitWhatsApp} noValidate aria-label="WhatsApp ჯავშანი" className="mt-10 grid gap-7 sm:grid-cols-2">
+              <motion.form key="whatsapp" {...formMotion} onSubmit={submitWhatsApp} noValidate aria-label={t('WhatsApp ჯავშანი', 'WhatsApp booking')} className="mt-10 grid gap-7 sm:grid-cols-2">
                 {nameField}
                 {phoneField}
                 {serviceField}
@@ -501,9 +503,9 @@ export function BookingPanel({
 
                 {missingServices}
                 <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs leading-relaxed text-ink-400">გაიხსნება WhatsApp მზა შეტყობინებით — დარჩება მხოლოდ „გაგზავნა“.</p>
+                  <p className="text-xs leading-relaxed text-ink-400">{t('გაიხსნება WhatsApp მზა შეტყობინებით — დარჩება მხოლოდ „გაგზავნა“.', 'WhatsApp opens with a ready-made message — you just press “Send”.')}</p>
                   <button type="submit" className="btn-dark min-w-[200px]">
-                    <WhatsAppIcon size={16} /> WhatsApp-ში გაგზავნა
+                    <WhatsAppIcon size={16} /> {t('WhatsApp-ში გაგზავნა', 'Send in WhatsApp')}
                   </button>
                 </div>
               </motion.form>

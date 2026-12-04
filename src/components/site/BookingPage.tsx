@@ -7,6 +7,7 @@ import { useBookingCart } from '../../hooks/useBookingCart';
 import { BookingPanel } from './BookingPanel';
 import { PageHero } from './PageHero';
 import { Reveal, usePageTitle } from './primitives';
+import { useLang } from '../../i18n/lang';
 
 /**
  * /booking — opened by the general "ჩაწერა" buttons (navbar, footer, home).
@@ -15,9 +16,10 @@ import { Reveal, usePageTitle } from './primitives';
  * the same panel opens in a modal.
  */
 export default function BookingPage() {
+  const { t } = useLang();
   const { settings, prices, branches } = useSiteData();
   const cart = useBookingCart();
-  usePageTitle('ჩაწერა', settings?.business_name);
+  usePageTitle(t('ჩაწერა', 'Book a visit'), settings?.business_name);
 
   // Older links (/booking?service=…&option=…) add that service to the choice.
   const [params, setParams] = useSearchParams();
@@ -33,7 +35,7 @@ export default function BookingPage() {
 
   return (
     <>
-      <PageHero eyebrow="ჩაწერა" title="დაჯავშნეთ ვიზიტი" text="აირჩიეთ თქვენთვის მოსახერხებელი გზა — ონლაინ მოთხოვნა ან WhatsApp." />
+      <PageHero eyebrow={t('ჩაწერა', 'Booking')} title={t('დაჯავშნეთ ვიზიტი', 'Book your visit')} text={t('აირჩიეთ თქვენთვის მოსახერხებელი გზა — ონლაინ მოთხოვნა ან WhatsApp.', 'Choose whichever suits you — an online request or WhatsApp.')} />
 
       <section id="booking" className="relative bg-ivory py-16 sm:py-24 lg:py-28">
         <div className="container-luxe">
@@ -41,10 +43,12 @@ export default function BookingPage() {
             {/* Info panel (below the form on phones, so the method choice comes first) */}
             <div className="grain relative order-2 bg-ink p-8 text-ivory sm:p-12 lg:order-none lg:col-span-5 lg:p-14">
               <Reveal>
-                <span className="eyebrow !text-champagne-300">ჩაწერა</span>
-                <h2 className="heading-xl mt-5 text-[34px] sm:text-[44px]">ჯავშნის მოთხოვნა</h2>
+                <span className="eyebrow !text-champagne-300">{t('ჩაწერა', 'Booking')}</span>
+                <h2 className="heading-xl mt-5 text-[34px] sm:text-[44px]">{t('ჯავშნის მოთხოვნა', 'Booking request')}</h2>
                 <p className="mt-5 text-[15px] leading-[1.9] text-ivory/60">
-                  შეავსეთ ფორმა და აირჩიეთ სასურველი დრო. ეს არის <strong className="font-medium text-ivory">მოთხოვნა</strong> — ჯავშანი ძალაში შედის მას შემდეგ, რაც ადმინისტრატორი დაგიკავშირდებათ და დაგიდასტურებთ.
+                  {t('შეავსეთ ფორმა და აირჩიეთ სასურველი დრო. ეს არის ', 'Fill in the form and choose a time that suits you. This is a ')}
+                  <strong className="font-medium text-ivory">{t('მოთხოვნა', 'request')}</strong>
+                  {t(' — ჯავშანი ძალაში შედის მას შემდეგ, რაც ადმინისტრატორი დაგიკავშირდებათ და დაგიდასტურებთ.', ' — your booking is final once an administrator contacts you and confirms it.')}
                 </p>
               </Reveal>
               <Reveal delay={0.15}>

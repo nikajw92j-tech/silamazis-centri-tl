@@ -53,7 +53,7 @@ await db.exec(`
   grant usage on schema public to anon, authenticated;
   insert into auth.users values ('${ADMIN}', '${ADMIN_EMAIL}');
 `);
-for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'migrations/0012_service_photos_more.sql', 'create_first_admin.sql'])
+for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'migrations/0012_service_photos_more.sql', 'migrations/0013_english.sql', 'create_first_admin.sql'])
   await db.exec(readFileSync(join(ROOT, 'supabase', f), 'utf8'));
 // Map embeds set by 0007 (ნაძალადევი, დიდი დიღომი).
 const BRANCH_MAPS = [
@@ -334,6 +334,59 @@ try {
     const back = await page.evaluate(() => Math.round(window.scrollY));
     check('new page opens at the top; Back returns to the same place', onGallery === 0 && Math.abs(back - 1800) < 5, JSON.stringify({ onGallery, back }));
     await page.close();
+  }
+  {
+    // English version: the switch, the fade, every page, persistence and ?lang=en.
+    const georgian = (s) => s.split('\n').filter((l) => /[\u10A0-\u10FF]/.test(l) && l.trim() !== 'ქარ');
+    const page = await newPage({ width: 1440, height: 900 });
+    // The fade is skipped for visitors who prefer reduced motion; test it with motion on.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    await page.goto(APP + '/', { waitUntil: 'networkidle0' });
+    await page.waitForSelector('#services');
+    check('language switch shows ქარ | EN with Georgian active', await page.evaluate(() => {
+      const r = [...document.querySelectorAll('header [role=radio]')];
+      return r.map((b) => b.textContent).join('|') === 'ქარ|EN' && r[0].getAttribute('aria-checked') === 'true' && document.documentElement.lang === 'ka';
+    }));
+    await page.evaluate(() => [...document.querySelectorAll('header [role=radio]')].find((b) => b.textContent === 'EN').click());
+    await wait(120);
+    const veil = await page.evaluate(() => Boolean(document.querySelector('[data-lang-veil]')));
+    await wait(1200);
+    await scrollThrough(page);
+    let tx = await text(page);
+    check('switching to EN fades the page and swaps the language', veil && (await page.evaluate(() => document.documentElement.lang)) === 'en' && tx.includes('Beauty we have been creating since 2002') && tx.includes('Laser hair removal') && tx.includes('Details and prices'), String(veil));
+    check('home page in English: no Georgian text left', georgian(tx).length === 0, georgian(tx).slice(0, 8).join(' || '));
+    await page.screenshot({ path: join(OUT, 'english-home.png') });
+    for (const [path, needle] of [['/services/hair', "Women's haircut"], ['/services/makeup', 'from 70 ₾'], ['/gallery', 'Our work'], ['/contact', 'T&L — Nadzaladevi branch'], ['/booking', 'Choose how to book']]) {
+      await page.evaluate((p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, path);
+      await wait(900);
+      await scrollThrough(page);
+      tx = await text(page);
+      check(`EN ${path}: translated ("${needle}"), no Georgian left`, tx.includes(needle) && georgian(tx).length === 0, (tx.includes(needle) ? '' : `missing "${needle}" `) + georgian(tx).slice(0, 8).join(' || '));
+    }
+    await page.screenshot({ path: join(OUT, 'english-booking.png') });
+    await clickText(page, '#booking label', 'Online booking');
+    await wait(600);
+    await clickText(page, '#booking button[type=submit]', 'Send request');
+    await wait(300);
+    tx = await text(page);
+    check('EN booking form: English validation messages', tx.includes('Please enter your name') && tx.includes('Please choose a branch') && georgian(tx).length === 0, georgian(tx).slice(0, 6).join(' || '));
+    await page.reload({ waitUntil: 'networkidle0' });
+    await wait(800);
+    check('the chosen language is remembered after a reload', (await page.evaluate(() => document.documentElement.lang)) === 'en' && (await text(page)).includes('Choose how to book'));
+    await page.evaluate(() => [...document.querySelectorAll('header [role=radio]')].find((b) => b.textContent === 'ქარ').click());
+    await wait(1200);
+    check('switching back to Georgian', (await page.evaluate(() => document.documentElement.lang)) === 'ka' && (await text(page)).includes('აირჩიეთ ჯავშნის მეთოდი'));
+    await page.close();
+    const mob = await newPage({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await mob.goto(APP + '/?lang=en', { waitUntil: 'networkidle0' });
+    await mob.waitForSelector('#services');
+    await wait(800);
+    const m = await mob.evaluate(() => ({ lang: document.documentElement.lang, url: location.search, sw: Boolean(document.querySelector('header [role=radio][aria-checked=true]')?.textContent === 'EN') }));
+    check('?lang=en opens the English site (mobile, switch visible in the header)', m.lang === 'en' && m.url === '' && m.sw, JSON.stringify(m));
+    check('English mobile: no horizontal overflow', await mob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    await mob.screenshot({ path: join(OUT, 'english-mobile.png') });
+    await mob.evaluate(() => localStorage.setItem('tl-lang', 'ka'));
+    await mob.close();
   }
   for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
     const page = await newPage(vp);

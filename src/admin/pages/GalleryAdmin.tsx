@@ -13,7 +13,7 @@ import { ImageUpload } from '../../components/ui/ImageUpload';
 import { Skeleton, Spinner } from '../../components/ui/Spinner';
 import { EmptyState, PageHeader, Pill } from '../components';
 
-type Draft = Pick<GalleryItem, 'id' | 'title' | 'description' | 'category_id' | 'is_featured' | 'is_visible' | 'image_url' | 'storage_path'>;
+type Draft = Pick<GalleryItem, 'id' | 'title' | 'description' | 'title_en' | 'description_en' | 'category_id' | 'is_featured' | 'is_visible' | 'image_url' | 'storage_path'>;
 
 export default function GalleryAdmin() {
   const [items, setItems] = useState<GalleryItem[]>([]);
@@ -129,6 +129,8 @@ export default function GalleryAdmin() {
         .update({
           title: draft.title?.trim() || null,
           description: draft.description?.trim() || null,
+          // English texts (migration 0013) — only once the database has those columns.
+          ...('title_en' in draft ? { title_en: draft.title_en?.trim() || null, description_en: draft.description_en?.trim() || null } : {}),
           category_id: draft.category_id || null,
           is_featured: draft.is_featured,
           is_visible: draft.is_visible,
@@ -276,6 +278,18 @@ export default function GalleryAdmin() {
                 <label className="a-label" htmlFor="g-desc">აღწერა</label>
                 <textarea id="g-desc" className="a-input min-h-[90px]" maxLength={500} value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
               </div>
+              {'title_en' in draft && (
+                <div className="space-y-3 rounded-xl border border-dashed border-ink/10 p-3">
+                  <div>
+                    <label className="a-label" htmlFor="g-title-en">სათაური ინგლისურად</label>
+                    <input id="g-title-en" className="a-input" lang="en" maxLength={120} value={draft.title_en ?? ''} placeholder={draft.title ?? ''} onChange={(e) => setDraft({ ...draft, title_en: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="a-label" htmlFor="g-desc-en">აღწერა ინგლისურად</label>
+                    <textarea id="g-desc-en" className="a-input min-h-[70px]" lang="en" maxLength={500} value={draft.description_en ?? ''} onChange={(e) => setDraft({ ...draft, description_en: e.target.value })} />
+                  </div>
+                </div>
+              )}
               <div>
                 <label className="a-label" htmlFor="g-cat">კატეგორია</label>
                 <select id="g-cat" className="a-input" value={draft.category_id ?? ''} onChange={(e) => setDraft({ ...draft, category_id: e.target.value || null })}>
