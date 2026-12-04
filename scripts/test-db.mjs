@@ -472,7 +472,7 @@ await expectOk('a request without a branch still works (older site version)', as
   if (!rows[0].id) throw new Error('no id');
 });
 await expectOk('re-running every migration leaves exactly one booking function of each kind', async () => {
-  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql'])
+  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql', '0012_service_photos_more.sql'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   const n = (await db.query(`select proname, count(*)::int n from pg_proc where proname in ('submit_appointment','get_booked_slots') group by proname order by 1`)).rows;
   if (n.some((r) => r.n !== 1)) throw new Error(JSON.stringify(n));
@@ -485,6 +485,20 @@ await expectOk('several services + a branch in one request', async () => {
   const { rows } = await anon(`select submit_appointment('თამთა','555700007',$1,(current_date + 3),'12:00'::time,null,$2::jsonb,$3) id`, [two[0].id, items, brB.id]);
   const r = (await db.query('select branch_name, jsonb_array_length(service_items) n from appointments where id = $1', [rows[0].id])).rows[0];
   if (r.branch_name !== brB.name || r.n !== 2) throw new Error(JSON.stringify(r));
+});
+
+console.log('\n0012 — photos for every service card');
+await expectOk('all 8 category cards have a photo, and every photo file exists', async () => {
+  const { rows } = await db.query(`
+    select c.slug, (select s.image_url from services s where s.category_id = c.id and s.image_url is not null order by s.sort_order limit 1) url
+    from service_categories c where c.is_active order by c.sort_order`);
+  const missing = rows.filter((r) => !r.url).map((r) => r.slug);
+  if (rows.length !== 8 || missing.length) throw new Error('no photo: ' + missing.join(', '));
+  for (const r of rows) readFileSync(new URL('../public' + r.url, import.meta.url));
+});
+await expectOk('0012 photos are not added to the gallery', async () => {
+  const n = (await db.query(`select count(*)::int n from gallery where image_url like '/images/services/%'`)).rows[0].n;
+  if (n !== 0) throw new Error(String(n));
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
