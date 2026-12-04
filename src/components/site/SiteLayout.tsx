@@ -55,17 +55,30 @@ export default function SiteLayout() {
   );
 }
 
+/** Scroll position of each visited history entry, for Back / Forward. */
+const positions = new Map<string, number>();
+
 /**
  * React Router does not scroll by itself:
+ * - opening or reloading the site always starts at the top of the page (a leftover
+ *   #section in the address is dropped, and the browser does not restore an old position);
  * - a link with a hash (e.g. /#services) scrolls to that section — smoothly on the
  *   same page, instantly when it opens another page;
- * - a new page starts at the top; Back / Forward keep the browser's own position.
+ * - a new page starts at the top; Back / Forward return to where the visitor was.
  */
 function ScrollManager() {
   const { pathname, search, hash, key } = useLocation();
   const navType = useNavigationType();
   const lastPath = useRef<string | null>(null);
   const lastSearch = useRef(search);
+  const currentKey = useRef(key);
+
+  // Remember where the visitor is on the current history entry.
+  useEffect(() => {
+    const save = () => positions.set(currentKey.current, window.scrollY);
+    window.addEventListener('scroll', save, { passive: true });
+    return () => window.removeEventListener('scroll', save);
+  }, []);
 
   useEffect(() => {
     const first = lastPath.current === null;
@@ -73,8 +86,27 @@ function ScrollManager() {
     const searchOnly = samePage && search !== lastSearch.current;
     lastPath.current = pathname;
     lastSearch.current = search;
-    // Back / Forward: the browser restores the scroll position itself.
-    if (navType === 'POP' && !first) return;
+    currentKey.current = key;
+
+    // Entering the site: always at the very top.
+    if (first) {
+      if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+      if (hash) window.history.replaceState(window.history.state, '', pathname + search);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    // Back / Forward: return to the remembered position (once the page is tall enough).
+    if (navType === 'POP') {
+      const y = positions.get(key) ?? 0;
+      let tries = 0;
+      const restore = () => {
+        const reachable = document.documentElement.scrollHeight - window.innerHeight >= y;
+        if (reachable || tries++ >= 30) window.scrollTo({ top: y, behavior: 'instant' });
+        else requestAnimationFrame(restore);
+      };
+      restore();
+      return;
+    }
     // A page updating its own query (e.g. the chosen service on /booking) is not a new page.
     if (searchOnly && !hash) return;
     const behavior: ScrollBehavior = samePage ? 'smooth' : 'instant';

@@ -308,6 +308,33 @@ try {
   const nailsId = (await q1(`select id from service_categories where slug = 'nails'`)).id;
   const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   const at = (page, path) => page.waitForFunction((p) => location.pathname + location.hash === p, { timeout: 8000 }, path);
+  {
+    // Entering the site always starts at the top — also with a #section in the address and after a reload.
+    const page = await newPage({ width: 1440, height: 900 });
+    await page.goto(APP + '/#services', { waitUntil: 'networkidle0' });
+    await page.waitForSelector('#services');
+    await wait(1200);
+    const entry = await page.evaluate(() => ({ y: Math.round(window.scrollY), hash: location.hash }));
+    check('opening the site with #services lands at the very top, hash dropped', entry.y === 0 && entry.hash === '', JSON.stringify(entry));
+    await page.evaluate(() => window.scrollTo(0, 2500));
+    await wait(400);
+    await page.reload({ waitUntil: 'networkidle0' });
+    await page.waitForSelector('#services');
+    await wait(1200);
+    check('reloading in the middle of the page starts at the top again', (await page.evaluate(() => Math.round(window.scrollY))) === 0);
+    await page.evaluate(() => window.scrollTo(0, 1800));
+    await wait(400);
+    await page.evaluate(() => document.querySelector('a[href="/gallery"]').click());
+    await at(page, '/gallery');
+    await wait(800);
+    const onGallery = await page.evaluate(() => Math.round(window.scrollY));
+    await page.goBack();
+    await at(page, '/');
+    await wait(1500);
+    const back = await page.evaluate(() => Math.round(window.scrollY));
+    check('new page opens at the top; Back returns to the same place', onGallery === 0 && Math.abs(back - 1800) < 5, JSON.stringify({ onGallery, back }));
+    await page.close();
+  }
   for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
     const page = await newPage(vp);
     // Uses the visible navigation: desktop header links, or the phone menu.
