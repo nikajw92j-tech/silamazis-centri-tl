@@ -4,7 +4,7 @@ import { CalendarDays, Check, CheckCheck, Eye, Phone, Trash2, X, XCircle } from 
 import { toast } from 'sonner';
 import clsx from 'clsx';
 import { supabase } from '../../lib/supabase';
-import type { Appointment, AppointmentStatus } from '../../lib/types';
+import type { Appointment, AppointmentStatus, Branch } from '../../lib/types';
 import { errorMessage, formatDate, formatDateTime, formatTime, serviceLines, STATUS_LABEL, toISODate } from '../../lib/format';
 import { Modal } from '../../components/ui/Modal';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
@@ -13,16 +13,22 @@ import { EmptyState, PageHeader, pgSafe, Pill, refreshBadges, SearchInput, Statu
 
 const STATUSES: AppointmentStatus[] = ['new', 'confirmed', 'rejected', 'completed'];
 
+type Taken = Pick<Appointment, 'preferred_date' | 'preferred_time' | 'branch_id'>;
+const slotOf = (a: Taken) => `${a.preferred_date} ${formatTime(a.preferred_time)}`;
+const shortBranch = (name: string) => name.replace(/^T&L\s*[—-]\s*/, '');
+
 export default function AppointmentsAdmin() {
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') as AppointmentStatus | null) ?? 'all';
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [branch, setBranch] = useState('');
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [items, setItems] = useState<Appointment[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [taken, setTaken] = useState<Set<string>>(new Set());
+  const [taken, setTaken] = useState<Taken[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [view, setView] = useState<Appointment | null>(null);
@@ -40,6 +46,7 @@ export default function AppointmentsAdmin() {
     if (status !== 'all') query = query.eq('status', status);
     if (from) query = query.gte('preferred_date', from);
     if (to) query = query.lte('preferred_date', to);
+    if (branch) query = query.eq('branch_id', branch);
     const term = pgSafe(debounced);
     if (term) query = query.or(`customer_name.ilike.%${term}%,phone.ilike.%${term}%`);
 
@@ -49,16 +56,20 @@ export default function AppointmentsAdmin() {
     ]);
     const slots = await supabase
       .from('appointments')
-      .select('preferred_date, preferred_time')
+      .select('preferred_date, preferred_time, branch_id')
       .in('status', ['confirmed', 'completed'])
       .gte('preferred_date', toISODate(new Date()));
 
     if (list.error) toast.error(errorMessage(list.error));
     setItems((list.data ?? []) as Appointment[]);
     setCounts(Object.fromEntries(STATUSES.map((s, i) => [s, countRes[i].count ?? 0])));
-    setTaken(new Set(((slots.data ?? []) as Pick<Appointment, 'preferred_date' | 'preferred_time'>[]).map((r) => `${r.preferred_date} ${formatTime(r.preferred_time)}`)));
+    setTaken((slots.data ?? []) as Taken[]);
     setLoading(false);
-  }, [status, from, to, debounced]);
+  }, [status, from, to, branch, debounced]);
+
+  useEffect(() => {
+    supabase.from('branches').select('*').order('sort_order').then(({ data }) => setBranches((data ?? []) as Branch[]));
+  }, []);
 
   useEffect(() => {
     load();
@@ -94,7 +105,12 @@ export default function AppointmentsAdmin() {
     load();
   };
 
-  const conflict = useCallback((a: Appointment) => a.status === 'new' && taken.has(`${a.preferred_date} ${formatTime(a.preferred_time)}`), [taken]);
+  // A pending request conflicts with a confirmed one in the same branch, or with one that has no branch.
+  const conflict = useCallback(
+    (a: Appointment) =>
+      a.status === 'new' && taken.some((t) => slotOf(t) === slotOf(a) && (!t.branch_id || !a.branch_id || t.branch_id === a.branch_id)),
+    [taken],
+  );
   const total = useMemo(() => Object.values(counts).reduce((x, y) => x + y, 0), [counts]);
 
   const actions = (a: Appointment, compact = true) => {
@@ -153,8 +169,14 @@ export default function AppointmentsAdmin() {
       </div>
 
       <div className="a-card overflow-hidden">
-        <div className="grid gap-3 border-b border-ink/[0.06] p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]">
+        <div className="grid gap-3 border-b border-ink/[0.06] p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto]">
           <SearchInput value={q} onChange={setQ} placeholder="ძებნა: სახელი ან ტელეფონი…" />
+          {branches.length > 1 && (
+            <select className="a-input !py-2 lg:w-52" value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="ფილიალის ფილტრი">
+              <option value="">ყველა ფილიალი</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{shortBranch(b.name)}</option>)}
+            </select>
+          )}
           <label className="flex items-center gap-2 text-xs text-ink-400">
             -დან <input type="date" className="a-input !py-2" value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
@@ -163,8 +185,8 @@ export default function AppointmentsAdmin() {
           </label>
           <div className="flex gap-2">
             <button type="button" className="a-btn-secondary !py-2 text-xs" onClick={() => { const d = toISODate(new Date()); setFrom(d); setTo(d); }}>დღეს</button>
-            {(from || to || q) && (
-              <button type="button" className="a-btn-secondary !py-2 text-xs" onClick={() => { setFrom(''); setTo(''); setQ(''); }}>
+            {(from || to || q || branch) && (
+              <button type="button" className="a-btn-secondary !py-2 text-xs" onClick={() => { setFrom(''); setTo(''); setQ(''); setBranch(''); }}>
                 <X size={14} /> გასუფთავება
               </button>
             )}
@@ -184,6 +206,7 @@ export default function AppointmentsAdmin() {
                   <tr>
                     <th className="a-th">კლიენტი</th>
                     <th className="a-th">მომსახურება</th>
+                    <th className="a-th">ფილიალი</th>
                     <th className="a-th">სასურველი დრო</th>
                     <th className="a-th">მიღებულია</th>
                     <th className="a-th">სტატუსი</th>
@@ -202,6 +225,7 @@ export default function AppointmentsAdmin() {
                         {!a.service_name && '—'}
                         {a.message && <span className="block max-w-[220px] truncate text-xs text-ink-300" title={a.message}>„{a.message}“</span>}
                       </td>
+                      <td className="a-td whitespace-nowrap text-ink-500">{a.branch_name ? shortBranch(a.branch_name) : <span className="text-ink-300">—</span>}</td>
                       <td className="a-td whitespace-nowrap tabular-nums">
                         {formatDate(a.preferred_date)}, <strong className="font-medium">{formatTime(a.preferred_time)}</strong>
                         {conflict(a) && <div className="mt-1"><Pill tone="red">დრო უკვე დაკავებულია</Pill></div>}
@@ -222,6 +246,7 @@ export default function AppointmentsAdmin() {
                     <button type="button" className="text-left" onClick={() => { setView(a); setNote(a.admin_note ?? ''); }}>
                       <p className="font-medium">{a.customer_name}</p>
                       {serviceLines(a.service_name).map((l) => <p key={l} className="text-xs text-ink-400">{l}</p>)}
+                      {a.branch_name && <p className="text-xs text-ink-400">{shortBranch(a.branch_name)}</p>}
                     </button>
                     <StatusBadge status={a.status} />
                   </div>
@@ -249,6 +274,7 @@ export default function AppointmentsAdmin() {
               <div><dt className="text-xs text-ink-400">კლიენტი</dt><dd className="mt-0.5 font-medium">{view.customer_name}</dd></div>
               <div><dt className="text-xs text-ink-400">ტელეფონი</dt><dd className="mt-0.5"><a className="text-gold-dark hover:underline" href={`tel:${view.phone.replace(/\s/g, '')}`}>{view.phone}</a></dd></div>
               <div><dt className="text-xs text-ink-400">{serviceLines(view.service_name).length > 1 ? 'მომსახურებები' : 'მომსახურება'}</dt><dd className="mt-0.5">{serviceLines(view.service_name).map((l) => <span key={l} className="block">{l}</span>)}{!view.service_name && '—'}</dd></div>
+              <div><dt className="text-xs text-ink-400">ფილიალი</dt><dd className="mt-0.5">{view.branch_name ?? '—'}</dd></div>
               <div><dt className="text-xs text-ink-400">სასურველი დრო</dt><dd className="mt-0.5 tabular-nums">{formatDate(view.preferred_date)}, {formatTime(view.preferred_time)}</dd></div>
               {view.message && <div className="col-span-2"><dt className="text-xs text-ink-400">კლიენტის შეტყობინება</dt><dd className="mt-0.5 whitespace-pre-line">{view.message}</dd></div>}
             </dl>

@@ -432,5 +432,60 @@ await db.query(`delete from appointments where phone like '+995 555 70 00 0%'`);
 
 await expectFail('anon cannot read migration bookkeeping', () => anon('select * from app_migrations'), /permission denied/);
 
+console.log('\n0011 — booking requests per branch');
+await expectOk('0011_branch_bookings.sql', () => db.exec(readFileSync(new URL('../supabase/migrations/0011_branch_bookings.sql', import.meta.url), 'utf8')));
+const [brA, brB] = (await db.query('select id, name from branches order by sort_order')).rows;
+const svcB = (await db.query(`select id from services where name = 'წვერი'`)).rows[0].id;
+const callB = (name, phone, time, branch) =>
+  anon(`select submit_appointment($1,$2,$3,(current_date + 2),$4::time,null,null,$5) id`, [name, phone, svcB, time, branch]);
+let reqA, reqB;
+await expectOk('request with a branch stores the branch and its name', async () => {
+  reqA = (await callB('ნათია', '555700001', '18:00', brA.id)).rows[0].id;
+  const r = (await db.query('select branch_id, branch_name from appointments where id = $1', [reqA])).rows[0];
+  if (r.branch_id !== brA.id || r.branch_name !== brA.name) throw new Error(JSON.stringify(r));
+});
+await expectOk('same slot in the other branch is accepted', async () => {
+  reqB = (await callB('ეკა', '555700002', '18:00', brB.id)).rows[0].id;
+});
+await expectOk('both branches can confirm 18:00 on the same day', async () => {
+  await admin(`update appointments set status = 'confirmed' where id = any($1::uuid[])`, [[reqA, reqB]]);
+});
+await expectFail('a third request for 18:00 in branch A is refused', () => callB('სოფო', '555700003', '18:00', brA.id), /დაკავებულია/);
+await expectFail('confirming a second 18:00 in branch A is blocked', async () => {
+  const id = (await admin(`insert into appointments (customer_name, phone, preferred_date, preferred_time, branch_id) values ('ტესტი','555700004', current_date + 2, '18:00', $1) returning id`, [brA.id])).rows[0].id;
+  await admin(`update appointments set status = 'confirmed' where id = $1`, [id]);
+}, /appointments_one_confirmed_per_slot/);
+await expectOk('booked slots are per branch (no personal data)', async () => {
+  const a = (await anon(`select * from get_booked_slots(current_date + 2, $1)`, [brA.id])).rows.map((r) => r.slot);
+  const all = (await anon(`select * from get_booked_slots(current_date + 2)`)).rows;
+  if (!a.includes('18:00:00') || all.length !== 1 || Object.keys(all[0]).length !== 1) throw new Error(JSON.stringify({ a, all }));
+  await admin(`update appointments set status = 'rejected' where id = $1`, [reqB]);
+  const b = (await anon(`select * from get_booked_slots(current_date + 2, $1)`, [brB.id])).rows;
+  if (b.length !== 0) throw new Error('branch B should be free again: ' + JSON.stringify(b));
+});
+await expectFail('a hidden branch cannot be booked', async () => {
+  await admin(`update branches set is_active = false where id = $1`, [brB.id]);
+  try { await callB('ლალი', '555700005', '18:30', brB.id); } finally { await admin(`update branches set is_active = true where id = $1`, [brB.id]); }
+}, /ფილიალი/);
+await expectOk('a request without a branch still works (older site version)', async () => {
+  const { rows } = await anon(`select submit_appointment('გიგი','555700006',$1,(current_date + 2),'19:00'::time,null) id`, [svcB]);
+  if (!rows[0].id) throw new Error('no id');
+});
+await expectOk('re-running every migration leaves exactly one booking function of each kind', async () => {
+  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql'])
+    await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
+  const n = (await db.query(`select proname, count(*)::int n from pg_proc where proname in ('submit_appointment','get_booked_slots') group by proname order by 1`)).rows;
+  if (n.some((r) => r.n !== 1)) throw new Error(JSON.stringify(n));
+  await anon(`select * from get_booked_slots(current_date + 2)`);
+});
+
+await expectOk('several services + a branch in one request', async () => {
+  const two = (await db.query(`select id from services where name in ('წვერი', 'მამაკაცის თმის შეჭრა') order by sort_order`)).rows;
+  const items = JSON.stringify(two.map((r) => ({ service_id: r.id })));
+  const { rows } = await anon(`select submit_appointment('თამთა','555700007',$1,(current_date + 3),'12:00'::time,null,$2::jsonb,$3) id`, [two[0].id, items, brB.id]);
+  const r = (await db.query('select branch_name, jsonb_array_length(service_items) n from appointments where id = $1', [rows[0].id])).rows[0];
+  if (r.branch_name !== brB.name || r.n !== 2) throw new Error(JSON.stringify(r));
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

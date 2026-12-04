@@ -80,6 +80,8 @@ export interface Appointment {
   service_name: string | null;
   /** Every requested service + price option (migration 0010); null for older requests. */
   service_items?: { service_id: string | null; price_id: string | null; name: string }[] | null;
+  branch_id?: string | null;
+  branch_name?: string | null;
   preferred_date: string;
   preferred_time: string;
   message: string | null;

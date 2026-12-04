@@ -61,7 +61,7 @@ export function BookingPanel({
   const [booked, setBooked] = useState<string[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<null | { date: string; time: string; service: string }>(null);
+  const [done, setDone] = useState<null | { date: string; time: string; service: string; branch: string }>(null);
   const [waSent, setWaSent] = useState<null | { url: string; branch: string }>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -87,6 +87,10 @@ export function BookingPanel({
     setServerError(null);
   };
 
+  // Online requests go to a branch: picked by the visitor, or automatic when there is only one.
+  const onlineBranchId = branches.length === 1 ? branches[0].id : form.branchId;
+  const slotBranchId = method === 'whatsapp' ? form.branchId : onlineBranchId;
+
   const today = toISODate(new Date());
   const maxDate = toISODate(new Date(Date.now() + (settings?.booking_max_days ?? 90) * 86400000));
   const closed = settings?.closed_weekdays ?? [];
@@ -106,15 +110,21 @@ export function BookingPanel({
     if (!form.date) return setBooked([]);
     let active = true;
     setSlotsLoading(true);
-    supabase.rpc('get_booked_slots', { p_date: form.date }).then(({ data }) => {
+    (async () => {
+      let res = await supabase.rpc('get_booked_slots', { p_date: form.date, p_branch_id: slotBranchId || null });
+      // Database older than migration 0011: no per-branch slots yet.
+      if (res.error) res = await supabase.rpc('get_booked_slots', { p_date: form.date });
       if (!active) return;
-      setBooked(((data ?? []) as { slot: string }[]).map((r) => formatTime(r.slot)));
+      const taken = ((res.data ?? []) as { slot: string }[]).map((r) => formatTime(r.slot));
+      setBooked(taken);
+      // A branch change can make the chosen time unavailable: then it is cleared.
+      setForm((f) => (f.time && taken.includes(f.time) ? { ...f, time: '' } : f));
       setSlotsLoading(false);
-    });
+    })();
     return () => {
       active = false;
     };
-  }, [form.date]);
+  }, [form.date, slotBranchId]);
 
   const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
   const slotDisabled = (s: string) => booked.includes(s) || (form.date === today && toMinutes(s) <= nowMinutes);
@@ -130,6 +140,7 @@ export function BookingPanel({
     else if (m === 'whatsapp' && form.date > maxDate) e.date = 'ამ თარიღზე ჯავშანი ჯერ არ მიიღება';
     if (!form.time) e.time = 'აირჩიეთ დრო';
     if (m === 'whatsapp' && !waBranches.some((b) => b.id === form.branchId)) e.branchId = 'აირჩიეთ ფილიალი';
+    if (m === 'online' && branches.length > 1 && !branches.some((b) => b.id === form.branchId)) e.branchId = 'აირჩიეთ ფილიალი';
     if (m === 'online' && form.message.length > 1000) e.message = 'მაქსიმუმ 1000 სიმბოლო';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -148,18 +159,23 @@ export function BookingPanel({
       p_preferred_time: form.time,
       p_message: form.message.trim() || null,
     };
-    // Every chosen service + option goes with the request.
-    let { error } = await supabase.rpc('submit_appointment', { ...base, p_items: items.map((i) => ({ service_id: i.serviceId, price_id: i.option?.id ?? null })) });
+    const branchName = branches.find((b) => b.id === onlineBranchId)?.name ?? '';
+    // Every chosen service + option goes with the request, and the branch.
+    let { error } = await supabase.rpc('submit_appointment', {
+      ...base,
+      p_items: items.map((i) => ({ service_id: i.serviceId, price_id: i.option?.id ?? null })),
+      p_branch_id: onlineBranchId || null,
+    });
     if (error && lacksItemsParam(error)) {
-      // Database not updated yet: list the services in the request's note instead.
+      // Database not updated yet: list the services (and the branch) in the request's note instead.
       const list = items.map((i, n) => `${n + 1}. ${fullName(i)}${i.option ? ` (${priceTag(i.option)})` : ''}`).join('\n');
-      const note = [`მომსახურებები:\n${list}`, form.message.trim()].filter(Boolean).join('\n\n').slice(0, 1000);
+      const note = [branchName && `ფილიალი: ${branchName}`, `მომსახურებები:\n${list}`, form.message.trim()].filter(Boolean).join('\n\n').slice(0, 1000);
       ({ error } = await supabase.rpc('submit_appointment', { ...base, p_message: note }));
     }
     setSubmitting(false);
     if (error) return setServerError(errorMessage(error));
-    setDone({ date: form.date, time: form.time, service: items.map((i) => i.title).join(', ') });
-    setForm({ name: '', phone: '', date: '', time: '', message: '', branchId: '' });
+    setDone({ date: form.date, time: form.time, service: items.map((i) => i.title).join(', '), branch: branchName });
+    setForm((f) => ({ name: '', phone: '', date: '', time: '', message: '', branchId: f.branchId }));
     onBooked?.();
   };
 
@@ -315,6 +331,32 @@ export function BookingPanel({
       </div>
     </>
   );
+  const branchField = (list: typeof branches, name: string) => (
+    <fieldset className="sm:col-span-2">
+      <legend className="text-xs text-ink-400">რომელ ფილიალში გსურთ მოსვლა? *</legend>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {list.map((b) => (
+          <ChoiceCard
+            key={b.id}
+            name={name}
+            value={b.id}
+            checked={form.branchId === b.id}
+            onChange={() => set('branchId', b.id)}
+            title={b.name}
+            text={b.address}
+            extra={
+              b.map_url && (
+                <a href={b.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] text-gold-dark underline-offset-4 hover:underline">
+                  რუკაზე ნახვა <ArrowUpRight size={12} />
+                </a>
+              )
+            }
+          />
+        ))}
+      </div>
+      {errors.branchId && <p className="mt-2 text-xs text-red-600">{errors.branchId}</p>}
+    </fieldset>
+  );
   // In the modal the services are not a field, so a missing choice is shown here.
   const missingServices = !editable && errors.serviceId && <p className="text-xs text-red-600 sm:col-span-2">{errors.serviceId}</p>;
   const formMotion = {
@@ -351,7 +393,7 @@ export function BookingPanel({
           </motion.span>
           <h3 className="mt-8 font-serif text-2xl font-light">მოთხოვნა მიღებულია</h3>
           <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-500">
-            {done.service} — {formatDate(done.date)}, {done.time}. ადმინისტრატორი მალე დაგიკავშირდებათ ჯავშნის დასადასტურებლად.
+            {done.service} — {formatDate(done.date)}, {done.time}{done.branch && <>, {done.branch}</>}. ადმინისტრატორი მალე დაგიკავშირდებათ ჯავშნის დასადასტურებლად.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             {closeButton ?? (
@@ -433,6 +475,7 @@ export function BookingPanel({
                 {nameField}
                 {phoneField}
                 {serviceField}
+                {branches.length > 1 && branchField(branches, 'online-branch')}
                 {dateTimeFields}
                 <Field label="დამატებითი ინფორმაცია (არასავალდებულო)" error={errors.message} className="sm:col-span-2">
                   <textarea className="field-luxe min-h-[90px] resize-y" value={form.message} onChange={(e) => set('message', e.target.value)} maxLength={1000} placeholder="მაგ. თმის სიგრძე, სასურველი ოსტატი…" />
@@ -454,30 +497,7 @@ export function BookingPanel({
                 {phoneField}
                 {serviceField}
                 {dateTimeFields}
-                <fieldset className="sm:col-span-2">
-                  <legend className="text-xs text-ink-400">რომელ ფილიალში გსურთ მოსვლა? *</legend>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    {waBranches.map((b) => (
-                      <ChoiceCard
-                        key={b.id}
-                        name="booking-branch"
-                        value={b.id}
-                        checked={form.branchId === b.id}
-                        onChange={() => set('branchId', b.id)}
-                        title={b.name}
-                        text={b.address}
-                        extra={
-                          b.map_url && (
-                            <a href={b.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] text-gold-dark underline-offset-4 hover:underline">
-                              რუკაზე ნახვა <ArrowUpRight size={12} />
-                            </a>
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                  {errors.branchId && <p className="mt-2 text-xs text-red-600">{errors.branchId}</p>}
-                </fieldset>
+                {branchField(waBranches, 'booking-branch')}
 
                 {missingServices}
                 <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">

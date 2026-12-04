@@ -53,7 +53,7 @@ await db.exec(`
   grant usage on schema public to anon, authenticated;
   insert into auth.users values ('${ADMIN}', '${ADMIN_EMAIL}');
 `);
-for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'create_first_admin.sql'])
+for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'create_first_admin.sql'])
   await db.exec(readFileSync(join(ROOT, 'supabase', f), 'utf8'));
 // Map embeds set by 0007 (ნაძალადევი, დიდი დიღომი).
 const BRANCH_MAPS = [
@@ -490,9 +490,11 @@ try {
     await clickText(page, '#booking button[type=submit]', 'მოთხოვნის გაგზავნა');
     await wait(200);
     check('client-side validation shows errors on empty submit', (await text(page)).includes('მიუთითეთ სახელი'));
+    check('online form asks which branch (both listed)', (await page.$$('#booking input[name="online-branch"]')).length === 2 && (await text(page)).includes('აირჩიეთ ფილიალი'));
     await setReactValue(page, '#booking input[autocomplete=name]', 'ნინო ბერიძე');
     await setReactValue(page, '#booking input[type=tel]', '+995 555 12 34 56');
     await page.select('#booking select', svc.id);
+    await page.evaluate(() => document.querySelector('#booking input[name="online-branch"]').click());
     await setReactValue(page, '#booking input[type=date]', tomorrow);
     await page.waitForFunction(() => [...document.querySelectorAll('#booking button')].some((b) => b.textContent === '12:00'));
     await page.evaluate(() => [...document.querySelectorAll('#booking button')].find((b) => b.textContent === '12:00').click());
@@ -504,13 +506,14 @@ try {
     await page.waitForFunction(() => document.body.innerText.includes('მოთხოვნა მიღებულია'), { timeout: 8000 });
     await page.screenshot({ path: join(OUT, 'public-booking-success.png') });
     const row = await q1(`select * from appointments where customer_name = 'ნინო ბერიძე'`);
-    check('appointment stored with status "new"', row?.status === 'new' && row.service_name === 'თმის მომსახურება — სადღესასწაულო ვარცხნილობა' && row.message === 'გრძელი თმა მაქვს', JSON.stringify(row));
+    check('appointment stored with status "new"', row?.status === 'new' && row.service_name === 'თმის მომსახურება — სადღესასწაულო ვარცხნილობა' && row.branch_name === 'T&L — ნაძალადევის ფილიალი' && row.message === 'გრძელი თმა მაქვს', JSON.stringify(row));
 
     // second request for the same slot from another customer (allowed while pending)
     await clickText(page, 'button', 'ახალი მოთხოვნა');
     await setReactValue(page, '#booking input[autocomplete=name]', 'ანა გელაშვილი');
     await setReactValue(page, '#booking input[type=tel]', '599 11 22 33');
     await page.select('#booking select', svc.id);
+    await page.evaluate(() => document.querySelector('#booking input[name="online-branch"]').click());
     await setReactValue(page, '#booking input[type=date]', tomorrow);
     await page.waitForFunction(() => [...document.querySelectorAll('#booking button')].some((b) => b.textContent === '12:00'));
     await page.evaluate(() => [...document.querySelectorAll('#booking button')].find((b) => b.textContent === '12:00').click());
@@ -593,6 +596,8 @@ try {
     const fillDetails = async (page, root) => {
       await setReactValue(page, `${root} input[autocomplete=name]`, 'ლიკა ტესტი');
       await setReactValue(page, `${root} input[type=tel]`, '+995 577 00 11 22');
+      // online form: pick the first branch (the WhatsApp form picks its branch separately)
+      await page.evaluate((root) => document.querySelector(`${root} input[name="online-branch"]`)?.click(), root);
       await setReactValue(page, `${root} input[type=date]`, tomorrow);
       await page.waitForFunction((root) => [...document.querySelectorAll(`${root} button`)].some((b) => b.textContent === '15:00' && !b.disabled), {}, root);
       await page.evaluate((root) => [...document.querySelectorAll(`${root} button`)].find((b) => b.textContent === '15:00').click(), root);
@@ -763,7 +768,7 @@ try {
         await page.waitForFunction((D) => document.querySelector(D)?.innerText.includes('მოთხოვნა მიღებულია'), { timeout: 8000 }, D);
         const appt = await q1(`select * from appointments where customer_name = 'ლიკა ტესტი'`);
         check('online request from the modal includes every chosen service and option', appt?.service_name === 'ფრჩხილის მომსახურება — მანიკური გელ-ლაქით · გრძელი ფრჩხილი; თმის მომსახურება — ქალის თმის შეჭრა'
-          && appt.service_items?.length === 2 && appt.service_items[0].price_id === variant.id && String(appt.preferred_time).startsWith('15:00'), JSON.stringify(appt));
+          && appt.service_items?.length === 2 && appt.service_items[0].price_id === variant.id && String(appt.preferred_time).startsWith('15:00') && appt.branch_name === 'T&L — ნაძალადევის ფილიალი', JSON.stringify(appt));
         await db.query(`delete from appointments where customer_name = 'ლიკა ტესტი'`);
         await clickText(page, `${D} button`, 'დახურვა');
         await wait(700);
