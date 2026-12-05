@@ -538,5 +538,25 @@ await expectOk('visitors can read the English columns; only admins can change th
 });
 await expectFail('English texts have length limits', () => admin(`update services set name_en = repeat('a', 121) where name = 'წვერი'`), /check constraint/);
 
+console.log('\n0014 — Opening hours: Monday – Sunday 10:00 – 20:00');
+await expectOk('0014_opening_hours.sql', () => db.exec(readFileSync(new URL('../supabase/migrations/0014_opening_hours.sql', import.meta.url), 'utf8')));
+await expectOk('hours text in both languages, every day bookable 10:00 – 20:00', async () => {
+  const s = (await db.query(`select opening_hours, opening_hours_en, booking_start::text, booking_end::text, closed_weekdays from website_settings`)).rows[0];
+  if (s.opening_hours !== 'ორშაბათი – კვირა: 10:00 – 20:00' || s.opening_hours_en !== 'Monday – Sunday: 10:00 – 20:00' || s.booking_start !== '10:00:00' || s.booking_end !== '20:00:00' || s.closed_weekdays.length) throw new Error(JSON.stringify(s));
+});
+await expectOk('a Sunday booking request is accepted', async () => {
+  const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
+  const day = d.toISOString().slice(0, 10);
+  const svc = (await db.query(`select id from services where is_active limit 1`)).rows[0].id;
+  await anon(`select public.submit_appointment('კვირა ტესტი', '599111222', '${svc}', '${day}', '19:30', null)`);
+});
+await expectOk('re-running 0014 keeps hours edited in the admin', async () => {
+  await admin(`update website_settings set opening_hours = 'სხვა' where id = 1`);
+  await db.exec(readFileSync(new URL('../supabase/migrations/0014_opening_hours.sql', import.meta.url), 'utf8'));
+  const h = (await db.query(`select opening_hours from website_settings`)).rows[0].opening_hours;
+  if (h !== 'სხვა') throw new Error(h);
+  await admin(`update website_settings set opening_hours = 'ორშაბათი – კვირა: 10:00 – 20:00' where id = 1`);
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

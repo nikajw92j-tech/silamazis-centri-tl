@@ -53,7 +53,7 @@ await db.exec(`
   grant usage on schema public to anon, authenticated;
   insert into auth.users values ('${ADMIN}', '${ADMIN_EMAIL}');
 `);
-for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'migrations/0012_service_photos_more.sql', 'migrations/0013_english.sql', 'create_first_admin.sql'])
+for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'migrations/0012_service_photos_more.sql', 'migrations/0013_english.sql', 'migrations/0014_opening_hours.sql', 'create_first_admin.sql'])
   await db.exec(readFileSync(join(ROOT, 'supabase', f), 'utf8'));
 // Map embeds set by 0007 (ნაძალადევი, დიდი დიღომი).
 const BRANCH_MAPS = [
