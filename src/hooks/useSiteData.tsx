@@ -74,7 +74,13 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         promo_price: x.promo_price === null ? null : Number(x.promo_price),
       })));
       setGallery((g.data ?? []) as GalleryItem[]);
-      setBranches(((b.data ?? []) as Branch[]).map((x) => ({ ...x, phones: x.phones ?? [] })));
+      setBranches(((b.data ?? []) as Branch[]).map((x) => {
+        const phones = x.phones ?? [];
+        // Before migration 0008 there is no whatsapp column: book via the branch's
+        // mobile number (5xx xxx xxx). Once the column exists, the admin's value wins.
+        const whatsapp = 'whatsapp' in x ? x.whatsapp : phones.find((p) => /^5\d{8}$/.test(p.replace(/\D/g, ''))) ?? null;
+        return { ...x, phones, whatsapp };
+      }));
     }
     setLoading(false);
   }, []);

@@ -347,11 +347,18 @@ export function BookingPanel({
             title={b.name}
             text={b.address}
             extra={
-              b.map_url && (
-                <a href={b.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] text-gold-dark underline-offset-4 hover:underline">
-                  {t('რუკაზე ნახვა', 'View on map')} <ArrowUpRight size={12} />
-                </a>
-              )
+              <>
+                {name === 'booking-branch' && b.whatsapp && (
+                  <span data-wa-number className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-500">
+                    <WhatsAppIcon size={13} /> <span dir="ltr">{b.whatsapp}</span>
+                  </span>
+                )}
+                {b.map_url && (
+                  <a href={b.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] text-gold-dark underline-offset-4 hover:underline">
+                    {t('რუკაზე ნახვა', 'View on map')} <ArrowUpRight size={12} />
+                  </a>
+                )}
+              </>
             }
           />
         ))}

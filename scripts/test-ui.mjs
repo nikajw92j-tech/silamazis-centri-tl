@@ -901,6 +901,40 @@ try {
       await page.close();
     }
     for (const r of saved) await db.query('update branches set whatsapp = $2 where id = $1', [r.id, r.whatsapp]);
+
+    // Database without migration 0008 (no whatsapp column): both branches are still
+    // offered, each via its own mobile number from the phone list.
+    await db.query('alter table branches rename column whatsapp to whatsapp_hidden');
+    try {
+      const page = await newPage({ width: 1440, height: 900 });
+      await page.evaluateOnNewDocument(() => { window.open = (u) => { window.__wa = u; return {}; }; });
+      await page.goto(APP + '/services/nails', { waitUntil: 'networkidle0' });
+      await toggleRow(page, 'გრძელი ფრჩხილი');
+      await page.click('header a[href="/booking"]');
+      await page.waitForSelector('#booking input[name="booking-method"]');
+      const on = await page.$eval('#booking input[value="whatsapp"]', (i) => !i.disabled);
+      await clickText(page, '#booking label', 'WhatsApp-ით ჯავშანი');
+      await wait(600);
+      const nums = await page.$$eval('#booking [data-wa-number]', (n) => n.map((x) => x.innerText.trim()));
+      check('old database: WhatsApp offered for both branches, each card shows its own number', on && nums.join() === '599 235 400,596 904 050', JSON.stringify({ on, nums }));
+      for (const [label, number] of [['დიდი დიღმის', '995596904050'], ['ნაძალადევის', '995599235400']]) {
+        await page.evaluate(() => { window.__wa = ''; });
+        await fillDetails(page, '#booking');
+        await clickText(page, '#booking label', label);
+        await wait(400);
+        await clickText(page, '#booking button[type=submit]', 'WhatsApp-ში გაგზავნა');
+        await page.waitForFunction(() => window.__wa, { timeout: 5000 }).catch(() => {});
+        const wa = await page.evaluate(() => window.__wa);
+        check(`old database: WhatsApp goes to the ${label} branch's own number`, wa.startsWith(`https://wa.me/${number}?text=`), wa);
+        await page.goto(APP + '/booking', { waitUntil: 'networkidle0' });
+        await page.waitForSelector('#booking input[name="booking-method"]');
+        await clickText(page, '#booking label', 'WhatsApp-ით ჯავშანი');
+        await wait(600);
+      }
+      await page.close();
+    } finally {
+      await db.query('alter table branches rename column whatsapp_hidden to whatsapp');
+    }
     await db.query('delete from pricing where id = $1', [variant.id]);
   }
 
