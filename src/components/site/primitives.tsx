@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { motion, type Variants } from 'framer-motion';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { animate, motion, useInView, useReducedMotion, type Variants } from 'framer-motion';
 import clsx from 'clsx';
 import { getLang } from '../../i18n/lang';
 
@@ -51,11 +51,35 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <Reveal className={clsx(align === 'center' && 'mx-auto text-center', 'max-w-2xl', className)}>
-      <span className={clsx('eyebrow', dark && '!text-champagne-300', align === 'center' && 'justify-center')}>{eyebrow}</span>
-      <h2 className={clsx('heading-xl mt-5 text-[34px] sm:text-[44px] lg:text-[52px]', dark ? 'text-ivory' : 'text-ink')}>{title}</h2>
-      {text && <p className={clsx('mt-5 text-[15px] leading-[1.9]', dark ? 'text-ivory/60' : 'text-ink-500')}>{text}</p>}
-    </Reveal>
+    <motion.div
+      className={clsx(align === 'center' && 'mx-auto text-center', 'max-w-2xl', className)}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, margin: '-80px' }}
+    >
+      <motion.span
+        variants={{ hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0, transition: { duration: 0.8, ease: EASE } } }}
+        className={clsx('eyebrow eyebrow-draw', dark && '!text-champagne-300', align === 'center' && 'justify-center')}
+      >
+        <motion.span
+          aria-hidden="true"
+          className="h-px w-8 origin-left bg-gold/60"
+          variants={{ hidden: { scaleX: 0 }, show: { scaleX: 1, transition: { duration: 1.1, delay: 0.1, ease: EASE } } }}
+        />
+        {eyebrow}
+      </motion.span>
+      <h2 className={clsx('heading-xl mt-5 text-[34px] sm:text-[44px] lg:text-[52px]', dark ? 'text-ivory' : 'text-ink')}>
+        {typeof title === 'string' ? <RiseWords text={title} delay={0.12} /> : title}
+      </h2>
+      {text && (
+        <motion.p
+          variants={{ hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.9, delay: 0.35, ease: EASE } } }}
+          className={clsx('mt-5 text-[15px] leading-[1.9]', dark ? 'text-ivory/60' : 'text-ink-500')}
+        >
+          {text}
+        </motion.p>
+      )}
+    </motion.div>
   );
 }
 
@@ -82,5 +106,78 @@ export function FacebookIcon({ size = 18 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z" />
     </svg>
+  );
+}
+
+/**
+ * Words that rise one after another from behind a mask, when the parent's
+ * "show" variant starts (e.g. inside SectionHeading).
+ */
+export function RiseWords({ text, delay = 0 }: { text: string; delay?: number }) {
+  const words = text.split(' ');
+  return (
+    <>
+      {words.map((w, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="inline-block overflow-hidden pb-[0.12em] align-bottom">
+            <motion.span
+              className="inline-block"
+              variants={{ hidden: { y: '105%' }, show: { y: 0, transition: { duration: 1, delay: delay + i * 0.055, ease: EASE } } }}
+            >
+              {w}
+            </motion.span>
+          </span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * A photo that opens like a curtain (bottom to top) while settling from a slight zoom.
+ * Wrap the <img>; the wrapper keeps the given size / aspect classes.
+ */
+export function RevealImage({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  return (
+    <motion.div
+      className={clsx('overflow-hidden', className)}
+      initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
+      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+      viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: 1.3, delay, ease: EASE }}
+    >
+      <motion.div
+        className="h-full w-full"
+        initial={{ scale: 1.14 }}
+        whileInView={{ scale: 1 }}
+        viewport={{ once: true, margin: '-60px' }}
+        transition={{ duration: 1.8, delay, ease: EASE }}
+      >
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** A number that counts up once it scrolls into view ("23+", "91"). Shows the final value right away with reduced motion. */
+export function CountUp({ value, className }: { value: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-40px' });
+  const reduce = useReducedMotion();
+  const m = value.match(/^(\d+)(.*)$/);
+  const target = m ? Number(m[1]) : 0;
+  const numeric = Boolean(m);
+  const [n, setN] = useState(reduce || !m ? target : 0);
+  useEffect(() => {
+    if (!numeric || reduce) { setN(target); return; }
+    if (!inView) return;
+    const c = animate(0, target, { duration: 1.6, ease: EASE, onUpdate: (v) => setN(Math.round(v)) });
+    return () => c.stop();
+  }, [inView, target, reduce, numeric]);
+  return (
+    <span ref={ref} className={className}>
+      {m ? `${n}${m[2]}` : value}
+    </span>
   );
 }

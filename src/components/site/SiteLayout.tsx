@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { MotionConfig, motion, useScroll, useSpring } from 'framer-motion';
 import { useSiteData } from '../../hooks/useSiteData';
 import { BookingCartProvider } from '../../hooks/useBookingCart';
 import { PageLoader } from '../ui/Spinner';
@@ -7,6 +8,7 @@ import { useLang } from '../../i18n/lang';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { MobileActionBar } from './MobileActionBar';
+import { EASE } from './primitives';
 
 const ActionBarCtx = createContext<(hidden: boolean) => void>(() => {});
 
@@ -26,6 +28,7 @@ export function useHideActionBar(hidden: boolean) {
 export default function SiteLayout() {
   const { settings, branches, loading, error, reload } = useSiteData();
   const { lang, t } = useLang();
+  const { pathname } = useLocation();
   const [barHidden, setBarHidden] = useState(false);
 
   if (loading) return <PageLoader />;
@@ -41,15 +44,20 @@ export default function SiteLayout() {
     );
 
   return (
+    <MotionConfig reducedMotion="user">
     <BookingCartProvider>
       <div className="overflow-x-clip">
+        <ScrollProgress />
         <ScrollManager />
         <Navbar settings={settings} branches={branches} />
         <main>
           <ActionBarCtx.Provider value={setBarHidden}>
             {/* Re-rendered under the language-switch fade, so every text and price follows the new language. */}
             <div key={lang}>
-              <Outlet />
+              {/* Each page arrives with a soft fade (the scroll position is handled by ScrollManager). */}
+              <motion.div key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.55, ease: EASE }}>
+                <Outlet />
+              </motion.div>
             </div>
           </ActionBarCtx.Provider>
         </main>
@@ -57,6 +65,21 @@ export default function SiteLayout() {
         <MobileActionBar branches={branches} hidden={barHidden} />
       </div>
     </BookingCartProvider>
+    </MotionConfig>
+  );
+}
+
+/** A hairline of gold across the top of the screen that follows how far the page is read. */
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.3 });
+  return (
+    <motion.div
+      aria-hidden="true"
+      data-scroll-progress
+      style={{ scaleX }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-gradient-to-r from-champagne-300 via-gold to-gold-dark"
+    />
   );
 }
 

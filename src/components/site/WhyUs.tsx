@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Award, CalendarCheck, Gem, HeartHandshake, ShieldCheck, Sparkles } from 'lucide-react';
-import { fadeUp, Reveal, SectionHeading, stagger } from './primitives';
+import { fadeUp, RevealImage, SectionHeading, stagger } from './primitives';
 import { useLang } from '../../i18n/lang';
 
 export function WhyUs({ since, image }: { since: number; image: string }) {
@@ -21,11 +21,9 @@ export function WhyUs({ since, image }: { since: number; image: string }) {
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-32">
             <SectionHeading eyebrow={t('რატომ T&L', 'Why T&L')} title={t('ნდობა, რომელიც წლებით შენდება', 'Trust built over the years')} />
-            <Reveal delay={0.15} className="mt-10 hidden lg:block">
-              <div className="aspect-[4/3] overflow-hidden">
-                <img src={image} alt={t('ფრჩხილის ხელოვნება T&L-ში', 'Nail art at T&L')} loading="lazy" className="h-full w-full object-cover" />
-              </div>
-            </Reveal>
+            <RevealImage delay={0.2} className="mt-10 hidden aspect-[4/3] lg:block">
+              <img src={image} alt={t('ფრჩხილის ხელოვნება T&L-ში', 'Nail art at T&L')} loading="lazy" className="h-full w-full object-cover" />
+            </RevealImage>
           </div>
         </div>
         <motion.ol

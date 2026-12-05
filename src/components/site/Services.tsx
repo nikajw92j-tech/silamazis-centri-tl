@@ -70,6 +70,7 @@ export function Services({ categories, services, gallery }: Props) {
               ) : (
                 <span className="absolute inset-0 bg-gradient-to-br from-gold/0 to-gold/0 transition-all duration-700 group-hover:from-gold/10 group-hover:to-transparent" />
               )}
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 z-10 h-px origin-left scale-x-0 bg-gradient-to-r from-champagne-300 via-gold to-transparent transition-transform duration-700 ease-out group-hover:scale-x-100" />
               <div className="relative flex items-start justify-between">
                 <span className="font-display text-lg italic text-champagne-300">0{i + 1}</span>
                 <ArrowUpRight size={20} strokeWidth={1.25} className="text-ivory/40 transition-all duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-ivory" />

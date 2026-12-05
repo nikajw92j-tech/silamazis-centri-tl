@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import type { Settings } from '../../lib/types';
-import { Reveal } from './primitives';
+import { CountUp, EASE, Reveal, RevealImage } from './primitives';
 import { useLang } from '../../i18n/lang';
 
 export function About({ settings, categoryCount, serviceCount }: { settings: Settings | null; categoryCount: number; serviceCount: number }) {
@@ -35,13 +35,19 @@ export function About({ settings, categoryCount, serviceCount }: { settings: Set
       <div className="container-luxe relative grid items-center gap-14 lg:grid-cols-12 lg:gap-20">
         <Reveal className="lg:col-span-5">
           <div className="relative">
-            <div className="relative aspect-[4/5] overflow-hidden">
+            <RevealImage className="relative aspect-[4/5]">
               <motion.img style={{ y: imgY, scale: 1.18 }} src={image} alt={t('T&L-ის ოსტატის ნამუშევარი', 'Work by a T&L specialist')} className="h-full w-full object-cover" loading="lazy" />
-            </div>
-            <div className="absolute -bottom-8 -right-4 bg-ink px-7 py-6 text-ivory sm:-right-8">
+            </RevealImage>
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 1, delay: 0.7, ease: EASE }}
+              className="absolute -bottom-8 -right-4 bg-ink px-7 py-6 text-ivory sm:-right-8"
+            >
               <span className="block font-display text-5xl font-light italic">{since}</span>
               <span className="mt-1 block text-[11px] tracking-[0.14em] text-ivory/60">{t('წლიდან თქვენთან', 'with you since')}</span>
-            </div>
+            </motion.div>
           </div>
         </Reveal>
 
@@ -63,7 +69,7 @@ export function About({ settings, categoryCount, serviceCount }: { settings: Set
                 <div key={s.label} className="pr-4">
                   <dt className="sr-only">{s.label}</dt>
                   <dd>
-                    <span className="block font-display text-4xl font-light text-ink sm:text-5xl">{s.value}</span>
+                    <CountUp value={s.value} className="block font-display text-4xl font-light tabular-nums text-ink sm:text-5xl" />
                     <span className="mt-2 block text-xs text-ink-400 sm:text-[13px]">{s.label}</span>
                   </dd>
                 </div>

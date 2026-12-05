@@ -45,6 +45,10 @@
     content: '';
     @apply h-px w-8 bg-gold/60;
   }
+  /* SectionHeading draws its own line, which grows in when the heading appears. */
+  .eyebrow-draw::before {
+    content: none;
+  }
   .heading-xl {
     @apply font-serif font-light leading-[1.15] tracking-[-0.01em];
   }
@@ -52,10 +56,21 @@
     @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-medium transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-dark {
-    @apply btn bg-ink text-ivory hover:bg-ink-700;
+    @apply btn btn-shine bg-ink text-ivory hover:bg-ink-700;
   }
   .btn-light {
-    @apply btn bg-ivory text-ink hover:bg-champagne-100;
+    @apply btn btn-shine bg-ivory text-ink hover:bg-champagne-100;
+  }
+  /* A soft band of light that crosses the button on hover; a gentle press on tap. */
+  .btn-shine {
+    @apply relative isolate overflow-hidden active:scale-[0.97];
+  }
+  .btn-shine::after {
+    content: '';
+    @apply pointer-events-none absolute inset-y-0 -left-1/2 -z-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0;
+  }
+  .btn-shine:hover::after {
+    animation: btn-shine 0.9s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .btn-outline {
     @apply btn border border-ink/20 text-ink hover:border-ink hover:bg-ink hover:text-ivory;
@@ -119,6 +134,20 @@
 }
 .scrollbar-none {
   scrollbar-width: none;
+}
+
+@keyframes btn-shine {
+  0% {
+    left: -50%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    left: 130%;
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
