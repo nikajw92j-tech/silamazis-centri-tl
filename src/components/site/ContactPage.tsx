@@ -52,7 +52,7 @@ export default function ContactPage() {
 
   return (
     <>
-      <PageHero eyebrow={t('კონტაქტი', 'Contact')} title={t('გველოდებით', 'We look forward to seeing you')} text={t('მოგვწერეთ, დაგვირეკეთ ან გვეწვიეთ — სიამოვნებით გიპასუხებთ ყველა კითხვაზე.', 'Write, call or visit us — we are happy to answer any question.')} />
+      <PageHero eyebrow={t('კონტაქტი', 'Contact')} title={t('გელოდებით', 'We look forward to seeing you')} text={t('მოგვწერეთ, დაგვირეკეთ ან გვეწვიეთ — სიამოვნებით გიპასუხებთ ყველა კითხვაზე.', 'Write, call or visit us — we are happy to answer any question.')} />
       <section id="contact" className="py-16 sm:py-24 lg:py-32">
         <div className="container-luxe">
           {branches.length > 0 && (

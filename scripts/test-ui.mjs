@@ -564,7 +564,7 @@ try {
     await at(page, '/contact');
     await page.waitForSelector('#contact form');
     const ct = await text(page);
-    check(`${name}: contact link opens the contact page`, (await page.$eval('h1', (h) => h.textContent)) === 'გველოდებით');
+    check(`${name}: contact link opens the contact page`, (await page.$eval('h1', (h) => h.textContent)) === 'გელოდებით');
     check(`${name}: contact page — both branches, addresses, tel: links`, ct.includes('T&L — ნაძალადევის ფილიალი') && ct.includes('T&L — დიდი დიღმის ფილიალი') && ct.includes('ც. დადიანის გამზირი 105') && ct.includes('პეტრე იბერის ქუჩა 4')
       && (await page.$$eval('#contact a[href^="tel:"]', (a) => a.map((x) => x.getAttribute('href')))).join(',') === 'tel:+995322694050,tel:+995599235400,tel:+995322694050,tel:+995596904050');
     {
