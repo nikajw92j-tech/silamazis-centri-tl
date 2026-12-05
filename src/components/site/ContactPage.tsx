@@ -143,7 +143,7 @@ export default function ContactPage() {
   );
 }
 
-function BranchCard({ branch: b, index }: { branch: Branch; index: number }) {
+export function BranchCard({ branch: b, index }: { branch: Branch; index: number }) {
   const { t } = useLang();
   return (
     <Reveal delay={index * 0.1} className="group flex flex-col overflow-hidden bg-white shadow-soft transition-shadow duration-500 hover:shadow-lift">

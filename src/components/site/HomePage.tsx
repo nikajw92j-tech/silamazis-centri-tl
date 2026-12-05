@@ -4,6 +4,7 @@ import { Hero } from './Hero';
 import { About } from './About';
 import { Services } from './Services';
 import { WhyUs } from './WhyUs';
+import { Locations } from './Locations';
 import { useLang } from '../../i18n/lang';
 
 /**
@@ -11,7 +12,7 @@ import { useLang } from '../../i18n/lang';
  * their own (/services/:slug, /gallery, /contact, /booking); the navbar and footer come from SiteLayout.
  */
 export default function HomePage() {
-  const { settings, categories, services, gallery } = useSiteData();
+  const { settings, categories, services, gallery, branches } = useSiteData();
   const { cats, svcs } = useCatalog();
   const { t, pick, lang } = useLang();
 
@@ -28,6 +29,7 @@ export default function HomePage() {
       <About settings={settings} categoryCount={categories.length} serviceCount={services.length} />
       <Services categories={cats} services={svcs} gallery={gallery} />
       <WhyUs since={settings?.founded_year ?? 2002} image={whyImage} />
+      <Locations branches={branches} />
     </>
   );
 }

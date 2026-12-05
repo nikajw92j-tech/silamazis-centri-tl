@@ -336,6 +336,30 @@ try {
     await page.close();
   }
   {
+    // Home page: both branches with their Google Map.
+    for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]) {
+      const page = await newPage(vp);
+      await page.goto(APP + '/', { waitUntil: 'networkidle0' });
+      await page.waitForSelector('#locations');
+      await page.evaluate(() => document.querySelector('#locations').scrollIntoView());
+      await wait(1200);
+      const loc = await page.evaluate(() => {
+        const s = document.querySelector('#locations');
+        return {
+          maps: [...s.querySelectorAll('iframe')].map((f) => f.src),
+          links: s.querySelectorAll('a[href*="google.com/maps"]').length,
+          text: s.innerText,
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        };
+      });
+      check(`home page (${vp.width}px): both branches with their own Google Map and "open in Google Maps"`,
+        loc.maps.length === 2 && loc.maps[0].includes('41.7297594,44.7984403') && loc.maps[1].includes('41.7891265,44.7549889') && loc.links === 2
+          && loc.text.includes('დადიანის გამზირი 105') && loc.text.includes('პეტრე იბერის ქუჩა 4') && !loc.overflow, JSON.stringify({ ...loc, text: undefined }));
+      await page.screenshot({ path: join(OUT, `home-locations-${vp.width}.png`) });
+      await page.close();
+    }
+  }
+  {
     // English version: the switch, the fade, every page, persistence and ?lang=en.
     const georgian = (s) => s.split('\n').filter((l) => /[\u10A0-\u10FF]/.test(l) && l.trim() !== 'ქარ');
     const page = await newPage({ width: 1440, height: 900 });
