@@ -13,7 +13,7 @@ import { ImageUpload } from '../../components/ui/ImageUpload';
 import { Skeleton, Spinner } from '../../components/ui/Spinner';
 import { EmptyState, PageHeader, Pill } from '../components';
 
-type Draft = Pick<GalleryItem, 'id' | 'title' | 'description' | 'title_en' | 'description_en' | 'category_id' | 'is_featured' | 'is_visible' | 'image_url' | 'storage_path'>;
+type Draft = Pick<GalleryItem, 'id' | 'title' | 'description' | 'title_en' | 'description_en' | 'category_id' | 'is_featured' | 'is_visible' | 'is_interior' | 'image_url' | 'storage_path'>;
 
 export default function GalleryAdmin() {
   const [items, setItems] = useState<GalleryItem[]>([]);
@@ -134,6 +134,8 @@ export default function GalleryAdmin() {
           category_id: draft.category_id || null,
           is_featured: draft.is_featured,
           is_visible: draft.is_visible,
+          // Interior flag (migration 0015) — only once the database has that column.
+          ...('is_interior' in draft ? { is_interior: Boolean(draft.is_interior) } : {}),
           image_url,
           storage_path,
         })
@@ -233,7 +235,8 @@ export default function GalleryAdmin() {
                 <button type="button" className="block w-full p-3 text-left" onClick={() => { setFile(null); setDraft(item); }}>
                   <p className="truncate text-sm font-medium">{item.title || <span className="text-ink-300">უსათაურო</span>}</p>
                   <div className="mt-1 flex items-center gap-2">
-                    {catName(item.category_id) ? <Pill>{catName(item.category_id)}</Pill> : <Pill tone="gold">კატეგორია არ არის</Pill>}
+                    {catName(item.category_id) ? <Pill>{catName(item.category_id)}</Pill> : !item.is_interior && <Pill tone="gold">კატეგორია არ არის</Pill>}
+                    {item.is_interior && <Pill>ინტერიერი</Pill>}
                   </div>
                 </button>
               </div>
@@ -300,6 +303,9 @@ export default function GalleryAdmin() {
               <div className="space-y-3 rounded-xl bg-ivory-50 p-4">
                 <Toggle checked={draft.is_featured} onChange={(v) => setDraft({ ...draft, is_featured: v })} label="რჩეული ფოტო" description="ჩანს გალერეის დასაწყისში" />
                 <Toggle checked={draft.is_visible} onChange={(v) => setDraft({ ...draft, is_visible: v })} label="ჩანს საიტზე" />
+                {'is_interior' in draft && (
+                  <Toggle checked={Boolean(draft.is_interior)} onChange={(v) => setDraft({ ...draft, is_interior: v })} label="ინტერიერის ფოტო" description="გალერეაში „ინტერიერი“ ფილტრით და მთავარ გვერდზე" />
+                )}
               </div>
             </div>
           </div>

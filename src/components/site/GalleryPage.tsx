@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -7,6 +8,9 @@ import { useSiteData } from '../../hooks/useSiteData';
 import { PageHero } from './PageHero';
 import { EASE, Reveal, usePageTitle } from './primitives';
 import { useLang } from '../../i18n/lang';
+
+/** Filter id of the salon interior photos (not a service category). */
+const INTERIOR = 'interior';
 
 /** 2 columns on phones, 3 on tablets, 4 on wide screens. */
 function useColumns() {
@@ -26,13 +30,30 @@ function useColumns() {
  * uncropped images (each tile takes the photo's own proportions). Clicking a
  * photo opens it in the lightbox at full size: never stretched beyond its
  * original resolution, with keyboard, arrow and swipe navigation.
+ * Photos of the salon itself (is_interior) have their own "Interior" filter,
+ * which a link can open directly: /gallery?filter=interior#gallery.
  */
 export default function GalleryPage() {
   const { t } = useLang();
   const { settings, gallery: items, categories } = useSiteData();
   usePageTitle(t('გალერეა', 'Gallery'), settings?.business_name);
 
-  const [filter, setFilter] = useState<string>('all');
+  const [params, setParams] = useSearchParams();
+  // The interior filter lives in the address (so a link can open it); category filters in state.
+  const [catFilter, setCatFilter] = useState<string>('all');
+  const filter = params.get('filter') === INTERIOR ? INTERIOR : catFilter;
+  const setFilter = (id: string) => {
+    setCatFilter(id === INTERIOR ? 'all' : id);
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (id === INTERIOR) next.set('filter', INTERIOR);
+        else next.delete('filter');
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const [index, setIndex] = useState<number | null>(null);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const cols = useColumns();
@@ -41,8 +62,13 @@ export default function GalleryPage() {
 
   // Featured images first, then by admin-defined order.
   const ordered = useMemo(() => [...items].sort((a, b) => Number(b.is_featured) - Number(a.is_featured) || a.sort_order - b.sort_order), [items]);
-  const usedCats = categories.filter((c) => items.some((i) => i.category_id === c.id));
-  const shown = filter === 'all' ? ordered : ordered.filter((i) => i.category_id === filter);
+  const hasInterior = items.some((i) => i.is_interior);
+  const usedCats = [
+    ...categories.filter((c) => items.some((i) => i.category_id === c.id)),
+    ...(hasInterior ? [{ id: INTERIOR, name: t('ინტერიერი', 'Interior') }] : []),
+  ];
+  const shown =
+    filter === 'all' ? ordered : filter === INTERIOR ? ordered.filter((i) => i.is_interior) : ordered.filter((i) => i.category_id === filter);
 
   const close = useCallback(() => setIndex(null), []);
   const step = useCallback((d: number) => setIndex((i) => (i === null ? i : (i + d + shown.length) % shown.length)), [shown.length]);

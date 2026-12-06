@@ -78,6 +78,8 @@ export interface GalleryItem {
   created_at: string;
   title_en?: string | null;
   description_en?: string | null;
+  /** A photo of the salon itself (migration 0015): own gallery filter, home page "Our Interior". */
+  is_interior?: boolean;
 }
 
 export interface Appointment {

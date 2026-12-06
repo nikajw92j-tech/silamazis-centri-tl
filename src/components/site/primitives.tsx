@@ -139,22 +139,21 @@ export function RiseWords({ text, delay = 0 }: { text: string; delay?: number })
  * Wrap the <img>; the wrapper keeps the given size / aspect classes.
  */
 export function RevealImage({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  // The element watched for "in view" must not be the clipped one: Chrome counts a
+  // fully clipped element (clip-path inset 100%) as out of view, so its curtain
+  // would never open. The outer box is watched; the inner ones animate.
   return (
-    <motion.div
-      className={clsx('overflow-hidden', className)}
-      initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
-      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-      viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: 1.3, delay, ease: EASE }}
-    >
+    <motion.div className={clsx('overflow-hidden', className)} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-60px' }}>
       <motion.div
         className="h-full w-full"
-        initial={{ scale: 1.14 }}
-        whileInView={{ scale: 1 }}
-        viewport={{ once: true, margin: '-60px' }}
-        transition={{ duration: 1.8, delay, ease: EASE }}
+        variants={{
+          hidden: { clipPath: 'inset(100% 0% 0% 0%)' },
+          show: { clipPath: 'inset(0% 0% 0% 0%)', transition: { duration: 1.3, delay, ease: EASE } },
+        }}
       >
-        {children}
+        <motion.div className="h-full w-full" variants={{ hidden: { scale: 1.14 }, show: { scale: 1, transition: { duration: 1.8, delay, ease: EASE } } }}>
+          {children}
+        </motion.div>
       </motion.div>
     </motion.div>
   );
