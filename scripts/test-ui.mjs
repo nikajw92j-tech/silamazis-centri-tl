@@ -53,7 +53,7 @@ await db.exec(`
   grant usage on schema public to anon, authenticated;
   insert into auth.users values ('${ADMIN}', '${ADMIN_EMAIL}');
 `);
-for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'migrations/0012_service_photos_more.sql', 'migrations/0013_english.sql', 'migrations/0014_opening_hours.sql', 'create_first_admin.sql'])
+for (const f of ['migrations/0001_schema.sql', 'migrations/0002_seed.sql', 'migrations/0003_official_pricing_branches.sql', 'migrations/0004_gallery_photos.sql', 'migrations/0005_price_corrections.sql', 'migrations/0006_service_photos.sql', 'migrations/0007_branch_maps.sql', 'migrations/0008_branch_whatsapp.sql', 'migrations/0009_spelling_cholka.sql', 'migrations/0010_multi_service_appointments.sql', 'migrations/0011_branch_bookings.sql', 'migrations/0012_service_photos_more.sql', 'migrations/0013_english.sql', 'migrations/0014_opening_hours.sql', 'migrations/0015_interior_photos.sql', 'create_first_admin.sql'])
   await db.exec(readFileSync(join(ROOT, 'supabase', f), 'utf8'));
 // Map embeds set by 0007 (ნაძალადევი, დიდი დიღომი).
 const BRANCH_MAPS = [
@@ -333,6 +333,78 @@ try {
     await wait(1500);
     const back = await page.evaluate(() => Math.round(window.scrollY));
     check('new page opens at the top; Back returns to the same place', onGallery === 0 && Math.abs(back - 1800) < 5, JSON.stringify({ onGallery, back }));
+    await page.close();
+  }
+  {
+    // Home page: the interior slider (12 photos from migration 0015).
+    const state = (page) => page.evaluate(() => {
+      const s = document.querySelector('#interior [role=region]');
+      const vp = s.querySelector('[data-slide]').parentElement.parentElement.getBoundingClientRect();
+      const slides = [...s.querySelectorAll('[data-slide]')];
+      const active = slides.find((x) => x.getAttribute('aria-hidden') === 'false');
+      const r = active.getBoundingClientRect();
+      return {
+        count: slides.length,
+        active: Number(active.dataset.slide),
+        caption: s.querySelector('[data-caption]')?.textContent,
+        centred: Math.abs(r.left + r.width / 2 - (vp.left + vp.width / 2)) < 4,
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      };
+    });
+    for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]) {
+      const page = await newPage(vp);
+      await page.goto(APP + '/', { waitUntil: 'networkidle0' });
+      await page.waitForSelector('#interior [data-slide]');
+      await page.evaluate(() => document.querySelector('#interior [role=region]').scrollIntoView({ block: 'center' }));
+      await wait(1500);
+      let st = await state(page);
+      check(`interior slider (${vp.width}px): 12 photos, the first centred with its caption, no overflow`, st.count === 12 && st.active === 0 && st.centred && st.caption === 'მოსაცდელი ზონა' && !st.overflow, JSON.stringify(st));
+      await page.screenshot({ path: join(OUT, `interior-slider-${vp.width}.png`) });
+      await page.click('#interior button[aria-label="შემდეგი ფოტო"]');
+      await wait(900);
+      st = await state(page);
+      check(`interior slider (${vp.width}px): "next" brings the second photo to the centre`, st.active === 1 && st.centred && st.caption === 'მანიკურის სამუშაო სივრცე', JSON.stringify(st));
+      await page.click('#interior button[aria-label="წინა ფოტო"]');
+      await page.click('#interior button[aria-label="წინა ფოტო"]');
+      await wait(900);
+      st = await state(page);
+      check(`interior slider (${vp.width}px): "previous" from the first photo goes round to the last`, st.active === 11 && st.centred && st.caption === 'სალონის ფასადი', JSON.stringify(st));
+      if (vp.width === 1440) {
+        await page.focus('#interior [role=region]');
+        await page.keyboard.press('ArrowRight');
+        await wait(900);
+        st = await state(page);
+        check('interior slider: → key moves on (and wraps to the first photo)', st.active === 0 && st.centred, JSON.stringify(st));
+        await page.evaluate(() => document.querySelector('#interior [data-slide="1"]').click());
+        await wait(900);
+        st = await state(page);
+        check('interior slider: tapping the neighbouring photo brings it to the centre', st.active === 1 && st.centred, JSON.stringify(st));
+      } else {
+        // Swipe left on the current photo.
+        const box = await page.$eval('#interior [data-slide="11"]', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        await page.mouse.move(box.x, box.y);
+        await page.mouse.down();
+        for (let k = 1; k <= 8; k++) await page.mouse.move(box.x - k * 20, box.y);
+        await page.mouse.up();
+        await wait(1000);
+        st = await state(page);
+        check('interior slider (phone): swiping left shows the next photo', st.active === 0 && st.centred, JSON.stringify(st));
+      }
+      await page.close();
+    }
+    // With motion allowed it moves on by itself; English captions.
+    const page = await newPage({ width: 1440, height: 900 });
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    await page.goto(APP + '/?lang=en', { waitUntil: 'networkidle0' });
+    await page.waitForSelector('#interior [data-slide]');
+    await page.evaluate(() => document.querySelector('#interior [role=region]').scrollIntoView({ block: 'center' }));
+    await page.mouse.move(5, 5);
+    await wait(2000);
+    const first = await state(page);
+    await wait(5500);
+    const later = await state(page);
+    check('interior slider: plays by itself with motion allowed, English captions', first.caption === 'Waiting lounge' && later.active === first.active + 1 && later.caption === 'Manicure studio', JSON.stringify({ first, later }));
+    await page.evaluate(() => localStorage.setItem('tl-lang', 'ka'));
     await page.close();
   }
   {

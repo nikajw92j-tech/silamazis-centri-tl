@@ -2,7 +2,7 @@
 // minimal stubs of Supabase's auth/storage schemas, then exercises RLS,
 // validation RPCs and the double-booking guard.
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const db = new PGlite();
 let passed = 0, failed = 0;
@@ -472,7 +472,7 @@ await expectOk('a request without a branch still works (older site version)', as
   if (!rows[0].id) throw new Error('no id');
 });
 await expectOk('re-running every migration leaves exactly one booking function of each kind', async () => {
-  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql', '0012_service_photos_more.sql', '0013_english.sql'])
+  for (const f of ['0001_schema.sql', '0002_seed.sql', '0003_official_pricing_branches.sql', '0004_gallery_photos.sql', '0005_price_corrections.sql', '0006_service_photos.sql', '0007_branch_maps.sql', '0008_branch_whatsapp.sql', '0009_spelling_cholka.sql', '0010_multi_service_appointments.sql', '0011_branch_bookings.sql', '0012_service_photos_more.sql', '0013_english.sql', '0014_opening_hours.sql', '0015_interior_photos.sql'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   const n = (await db.query(`select proname, count(*)::int n from pg_proc where proname in ('submit_appointment','get_booked_slots') group by proname order by 1`)).rows;
   if (n.some((r) => r.n !== 1)) throw new Error(JSON.stringify(n));
@@ -556,6 +556,24 @@ await expectOk('re-running 0014 keeps hours edited in the admin', async () => {
   const h = (await db.query(`select opening_hours from website_settings`)).rows[0].opening_hours;
   if (h !== 'სხვა') throw new Error(h);
   await admin(`update website_settings set opening_hours = 'ორშაბათი – კვირა: 10:00 – 20:00' where id = 1`);
+});
+
+console.log('\n0015 — Salon interior photos');
+await expectOk('0015_interior_photos.sql', () => db.exec(readFileSync(new URL('../supabase/migrations/0015_interior_photos.sql', import.meta.url), 'utf8')));
+await expectOk('12 visible interior photos with Georgian and English titles, after the work photos', async () => {
+  const r = (await anon(`select title, title_en, image_url, sort_order, is_interior from gallery where is_interior order by sort_order`)).rows;
+  const work = (await anon(`select max(sort_order) m from gallery where not is_interior`)).rows[0].m;
+  if (r.length !== 12 || r.some((x) => !x.title || !x.title_en || !x.image_url.startsWith('/images/interior/')) || r[0].sort_order <= work) throw new Error(JSON.stringify(r.slice(0, 2)));
+  for (const x of r) if (!existsSync(new URL(`../public${x.image_url}`, import.meta.url))) throw new Error('missing file ' + x.image_url);
+});
+await expectOk('re-running 0015 adds no duplicates', async () => {
+  await db.exec(readFileSync(new URL('../supabase/migrations/0015_interior_photos.sql', import.meta.url), 'utf8'));
+  const n = (await db.query(`select count(*)::int n from gallery where is_interior`)).rows[0].n;
+  if (n !== 12) throw new Error(String(n));
+});
+await expectOk('only admins can mark a photo as interior', async () => {
+  const u = await user(`update gallery set is_interior = true where not is_interior`);
+  if (u.affectedRows !== 0) throw new Error('non-admin updated ' + u.affectedRows);
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
