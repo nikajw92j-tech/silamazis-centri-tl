@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+
+Sitemap: https://silamazis-centri-tl.vercel.app/sitemap.xml

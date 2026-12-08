@@ -1,0 +1,163 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-ivory text-ink font-sans;
+    font-feature-settings: 'kern';
+  }
+  /* English: headings in Cormorant Garamond (the Latin serif of the logo), Georgian as fallback. */
+  html[lang='en'] .font-serif {
+    font-family: 'Cormorant Garamond', 'Noto Serif Georgian', Georgia, serif;
+    letter-spacing: 0;
+  }
+  html[lang='en'] .heading-xl {
+    line-height: 1.06;
+  }
+  ::selection {
+    background: #e9dcc5;
+    color: #141210;
+  }
+  :focus-visible {
+    outline: 2px solid #a8742a;
+    outline-offset: 2px;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.5;
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .container-luxe {
+    @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12;
+  }
+  .eyebrow {
+    @apply inline-flex items-center gap-3 text-[11px] font-medium tracking-[0.22em] text-gold-dark;
+  }
+  .eyebrow::before {
+    content: '';
+    @apply h-px w-8 bg-gold/60;
+  }
+  /* SectionHeading draws its own line, which grows in when the heading appears. */
+  .eyebrow-draw::before {
+    content: none;
+  }
+  .heading-xl {
+    @apply font-serif font-light leading-[1.15] tracking-[-0.01em];
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-medium transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-dark {
+    @apply btn btn-shine bg-ink text-ivory hover:bg-ink-700;
+  }
+  .btn-light {
+    @apply btn btn-shine bg-ivory text-ink hover:bg-champagne-100;
+  }
+  /* A soft band of light that crosses the button on hover; a gentle press on tap. */
+  .btn-shine {
+    @apply relative isolate overflow-hidden active:scale-[0.97];
+  }
+  .btn-shine::after {
+    content: '';
+    @apply pointer-events-none absolute inset-y-0 -left-1/2 -z-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0;
+  }
+  .btn-shine:hover::after {
+    animation: btn-shine 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-outline {
+    @apply btn border border-ink/20 text-ink hover:border-ink hover:bg-ink hover:text-ivory;
+  }
+  .btn-ghost-light {
+    @apply btn border border-ivory/40 text-ivory backdrop-blur-sm hover:bg-ivory hover:text-ink;
+  }
+  .field-luxe {
+    @apply w-full border-0 border-b border-ink/15 bg-transparent px-0 py-3 text-base text-ink sm:text-[15px] placeholder:text-ink-300 transition-colors focus:border-gold focus:outline-none focus:ring-0;
+  }
+
+  /* --- admin --- */
+  .a-card {
+    @apply rounded-2xl border border-ink/[0.07] bg-white shadow-soft;
+  }
+  .a-input {
+    @apply w-full rounded-xl border border-ink/10 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-300 sm:text-sm transition focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/10;
+  }
+  .a-label {
+    @apply mb-1.5 block text-xs font-medium text-ink-500;
+  }
+  .a-btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .a-btn-primary {
+    @apply a-btn bg-ink text-white hover:bg-ink-700;
+  }
+  .a-btn-secondary {
+    @apply a-btn border border-ink/10 bg-white text-ink hover:border-ink/25 hover:bg-ivory-50;
+  }
+  .a-btn-danger {
+    @apply a-btn bg-red-600 text-white hover:bg-red-700;
+  }
+  .a-icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink/5 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent;
+  }
+  .a-th {
+    @apply whitespace-nowrap px-4 py-3 text-left text-[11px] font-medium text-ink-400;
+  }
+  .a-td {
+    @apply px-4 py-3 align-middle text-sm;
+  }
+}
+
+.font-display {
+  /* Cormorant defaults to old-style figures ("14" reads as "I4"); prices & stats need lining numerals. */
+  font-variant-numeric: lining-nums proportional-nums;
+}
+
+.grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+@keyframes btn-shine {
+  0% {
+    left: -50%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    left: 130%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
